@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QDate
 from PySide6.QtGui import QIntValidator # ¡Asegúrate de que QIntValidator esté importado!
 import os
 
-from config import load_styles, format_miles_colombian_int, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR, FISCAL_YEAR, RECIBOS_OUTPUT_DIR
+from config import load_styles, format_miles_colombian_int, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR, RECIBOS_OUTPUT_DIR, get_anio_vista, fiscal_year_bounds
 from utils.sync_recibos import sincronizar_recibos
 from utils.message_boxes import show_info
 
@@ -53,13 +53,14 @@ class AssistantPage(QWidget):
 
         date_number_cuota_layout.addWidget(QLabel("Desde:"))
         self.date_start_edit = QDateEdit(calendarPopup=True)
-        self.date_start_edit.setDate(QDate(int(FISCAL_YEAR)-1, 12, 1)) # 30 noviembre del año pasado
+        self._anio_filtros = get_anio_vista()   # año al que corresponden las fechas por defecto
+        self.date_start_edit.setDate(QDate(int(self._anio_filtros)-1, 12, 1)) # 1 diciembre del año anterior
         self.date_start_edit.setDisplayFormat("yyyy-MM-dd")
         date_number_cuota_layout.addWidget(self.date_start_edit)
 
         date_number_cuota_layout.addWidget(QLabel("Hasta:"))
         self.date_end_edit = QDateEdit(calendarPopup=True)
-        self.date_end_edit.setDate(QDate(int(FISCAL_YEAR), 11, 30))
+        self.date_end_edit.setDate(QDate(int(self._anio_filtros), 11, 30))
         self.date_end_edit.setDisplayFormat("yyyy-MM-dd")
         date_number_cuota_layout.addWidget(self.date_end_edit)
 
@@ -662,4 +663,13 @@ class AssistantPage(QWidget):
         Método conveniente para forzar un refresco completo de la vista de operaciones.
         """
         print("🔁 Refrescando vista auxiliar con filtros actuales")
+        # Si se cambió el año contable en la barra superior, las fechas por
+        # defecto pasan a ese año. Solo en ese caso: si no, se respetan los
+        # filtros que el usuario haya puesto a mano.
+        anio = get_anio_vista()
+        if anio != self._anio_filtros:
+            self._anio_filtros = anio
+            inicio, fin = fiscal_year_bounds(anio)
+            self.date_start_edit.setDate(QDate.fromString(inicio, "yyyy-MM-dd"))
+            self.date_end_edit.setDate(QDate.fromString(fin, "yyyy-MM-dd"))
         self.apply_filters()

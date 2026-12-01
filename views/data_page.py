@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPainter, QColor, QFont
 
-from config import load_styles, format_miles_colombian_int, STYLES_DIR, PRIMARY_COLOR, FISCAL_YEAR
+from config import load_styles, format_miles_colombian_int, STYLES_DIR, PRIMARY_COLOR, get_anio_vista, viendo_anio_pasado
 from views.widgets.utilidades_dialog import UtilidadesDialog
 from utils.message_boxes import show_error
 
@@ -283,16 +283,16 @@ class DataPage(QWidget):
             extra = None
 
         if extra:
-            root.addWidget(self._seccion_titulo(f"Aportes e intereses (año {FISCAL_YEAR})"))
+            root.addWidget(self._seccion_titulo(f"Aportes e intereses (año {get_anio_vista()})"))
 
             # KPIs del año fiscal en curso (no histórico: ver docstring de
             # dashboard_charts en db_manager.py).
             rowk = QGridLayout()
             rowk.setSpacing(14)
             rowk.addWidget(self._kpi(
-                f"Aportes registrados ({FISCAL_YEAR})", money(extra["aportes_total"]), VERDE), 0, 0)
+                f"Aportes registrados ({get_anio_vista()})", money(extra["aportes_total"]), VERDE), 0, 0)
             rowk.addWidget(self._kpi(
-                f"Intereses recaudados ({FISCAL_YEAR})", money(extra["intereses_total"]), PRIMARY_COLOR), 0, 1)
+                f"Intereses recaudados ({get_anio_vista()})", money(extra["intereses_total"]), PRIMARY_COLOR), 0, 1)
             root.addLayout(rowk)
 
             # Comparativo mensual: Aportes vs Intereses (barras agrupadas).
@@ -366,6 +366,8 @@ class DataPage(QWidget):
         # Del 1 al 31 de diciembre arranca el año fiscal nuevo (casi sin datos);
         # lo que se quiere ver entonces es el que acaba de cerrar.
         inicial = actual - 1 if date.today().month == 12 else actual
+        if viendo_anio_pasado() and int(get_anio_vista()) in (actual, actual - 1):
+            inicial = int(get_anio_vista())  # el que se está consultando
 
         def calcular(anio):
             try:

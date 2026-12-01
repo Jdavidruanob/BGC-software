@@ -137,6 +137,10 @@ def main():
     window.add_view("members", MembersPage(db_manager, window))  # Se pasa db_manager y window para acceso a la ventana principal
     window.add_view("data", DataPage(db_manager))
 
+    # La lista de socios se guarda unos segundos en memoria; al cambiar el año
+    # contable que se consulta hay que olvidarla para que se recalcule.
+    window.anio_vista_cambiado.connect(lambda _anio: db_manager.invalidate_members())
+
     window.show_view("home")
     window.show() # Mostrar la ventana principal
 

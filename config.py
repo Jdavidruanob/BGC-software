@@ -132,15 +132,44 @@ def fiscal_year_actual(hoy=None):
     return str(hoy.year + 1) if hoy.month == 12 else str(hoy.year)
 
 
+# Año contable que se está CONSULTANDO en pantalla (selector de la barra
+# superior). Es solo para ver: no cambia la fecha con la que se registra nada
+# (eso sigue siendo get_hoy()). None = el año fiscal en curso.
+_ANIO_VISTA = None
+
+
+def get_anio_vista():
+    """Año contable (str) que las pantallas de consulta deben mostrar."""
+    return _ANIO_VISTA or fiscal_year_actual()
+
+
+def set_anio_vista(anio):
+    """Elige el año contable a consultar; el año en curso vuelve al modo normal."""
+    global _ANIO_VISTA
+    anio = str(anio)
+    _ANIO_VISTA = None if anio == fiscal_year_actual() else anio
+
+
+def viendo_anio_pasado():
+    return get_anio_vista() != fiscal_year_actual()
+
+
+def anios_contables(cantidad=3):
+    """Años que se ofrecen en el selector: el en curso y los anteriores."""
+    actual = int(fiscal_year_actual())
+    return [actual - i for i in range(cantidad)]
+
+
 def fiscal_year_bounds(anio=None):
     """Rango (inicio, fin) de un año fiscal, como 'YYYY-MM-DD'.
 
-    El año fiscal `anio` (por defecto FISCAL_YEAR, el de la app) va del 1 de
-    diciembre del año calendario anterior al 30 de noviembre de `anio`. Se usa
-    para limitar los reportes (aportes, intereses, utilidades) a lo transcurrido
-    en ese año fiscal, sin arrastrar historial de años anteriores.
+    El año fiscal `anio` va del 1 de diciembre del año calendario anterior al
+    30 de noviembre de `anio`. Sin `anio` se usa el año que se está consultando
+    (`get_anio_vista`), que normalmente es el año fiscal en curso. Se usa para
+    limitar los reportes (aportes, intereses, utilidades) a ese año fiscal, sin
+    arrastrar historial de otros años.
     """
-    anio = int(anio or FISCAL_YEAR)
+    anio = int(anio or get_anio_vista())
     inicio = date(anio - 1, 12, 1)
     fin = date(anio, 11, 30)
     return inicio.strftime("%Y-%m-%d"), fin.strftime("%Y-%m-%d")

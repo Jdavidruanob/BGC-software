@@ -1,0 +1,103 @@
+"""Selector del año contable (barra superior) y aviso cuando no es el actual.
+
+El selector es solo para CONSULTAR: cambia qué año muestran Auxiliar, Socios y
+Datos, pero no cambia la fecha con la que se registra nada.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QWidget
+
+from config import anios_contables, get_anio_vista, fiscal_year_actual
+
+
+class SelectorAnioContable(QWidget):
+    """«Año contable: [2026 ▾]» para la barra superior."""
+
+    anio_cambiado = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+
+        etiqueta = QLabel("Año contable:")
+        etiqueta.setStyleSheet(
+            "color:white;font-size:15px;font-weight:bold;background:transparent;")
+        layout.addWidget(etiqueta)
+
+        self.combo = QComboBox()
+        self.combo.setMinimumHeight(36)
+        self.combo.setMinimumWidth(110)
+        self.combo.setCursor(Qt.PointingHandCursor)
+        self.combo.setStyleSheet(
+            "QComboBox{background:white;color:#1a365d;font-size:17px;font-weight:bold;"
+            "border-radius:8px;padding:2px 12px;}"
+            "QComboBox::drop-down{border:none;width:28px;}"
+            "QComboBox QAbstractItemView{background:white;color:#1a365d;font-size:16px;"
+            "selection-background-color:#dbeafe;selection-color:#1a365d;}"
+        )
+        self.combo.setToolTip(
+            "Elige el año contable (1 dic – 30 nov) que quieres consultar.\n"
+            "Es solo para ver: lo que registres se guarda con la fecha de hoy.")
+        for anio in anios_contables():
+            self.combo.addItem(str(anio), str(anio))
+        layout.addWidget(self.combo)
+
+        self.refrescar()
+        self.combo.activated.connect(self._al_elegir)
+
+    def refrescar(self):
+        """Pone el selector en el año que se está consultando."""
+        self.combo.blockSignals(True)
+        self.combo.setCurrentIndex(max(0, self.combo.findData(get_anio_vista())))
+        self.combo.blockSignals(False)
+
+    def _al_elegir(self, _indice):
+        self.anio_cambiado.emit(self.combo.currentData())
+
+
+class AvisoAnioPasado(QWidget):
+    """Franja ámbar visible mientras se consulta un año que no es el actual."""
+
+    volver = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("AvisoAnioPasado")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "#AvisoAnioPasado{background:#fef3c7;border-bottom:1px solid #f59e0b;}"
+            "#AvisoAnioPasado QLabel{color:#92400e;font-size:15px;background:transparent;}"
+            "#AvisoAnioPasado QPushButton{background:#92400e;color:white;font-size:14px;"
+            "font-weight:bold;border-radius:6px;padding:6px 14px;}"
+        )
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(24, 8, 24, 8)
+
+        self.texto = QLabel()
+        self.texto.setWordWrap(True)
+        layout.addWidget(self.texto, 1)
+
+        self.boton = QPushButton()
+        self.boton.setCursor(Qt.PointingHandCursor)
+        self.boton.clicked.connect(self.volver.emit)
+        layout.addWidget(self.boton)
+        self.hide()
+
+    def actualizar(self):
+        """Muestra u oculta el aviso según el año que se esté consultando."""
+        anio = get_anio_vista()
+        actual = fiscal_year_actual()
+        if anio == actual:
+            self.hide()
+            return
+        self.texto.setText(
+            f"📅  Estás <b>consultando el año contable {anio}</b> (solo para ver). "
+            f"Aplica a Auxiliar, Socios y Datos; <b>Inicio muestra la situación de hoy</b> "
+            f"y todo lo que registres se guarda con la fecha de hoy."
+        )
+        self.boton.setText(f"Volver a {actual}")
+        self.show()

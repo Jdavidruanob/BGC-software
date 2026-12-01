@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QWidget, QLabel, QPushButton, QHBoxLayout,
     QVBoxLayout, QStackedWidget, QSizePolicy, QApplication
 )
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt, QSize, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtSvg import QSvgRenderer
@@ -15,6 +15,8 @@ from config import load_styles, load_svg_icon, load_svg_icon_tinted, PRIMARY_COL
 from version import APP_VERSION
 from views.widgets.update_banner import UpdateBanner
 from views.widgets.env_banner import EnvBanner
+from views.widgets.anio_contable import SelectorAnioContable, AvisoAnioPasado
+from config import set_anio_vista, fiscal_year_actual
 from utils.message_boxes import show_warning
 import entorno
 
@@ -22,6 +24,9 @@ NAV_ICON_INACTIVO = "#94a3b8"   # slate-400: gris desactivado
 NAV_ICON_ACTIVO = PRIMARY_COLOR  # azul oscuro (sobre la pastilla blanca)
 
 class MainWindow(QMainWindow):
+    # Se emite cuando se cambia el año contable que se consulta.
+    anio_vista_cambiado = Signal(str)
+
     def __init__(self):
         super().__init__()
         # En pruebas el título lo dice también, para distinguir las ventanas en
@@ -72,6 +77,13 @@ class MainWindow(QMainWindow):
 
         top_layout.addStretch()
 
+        # Selector del año contable a consultar (solo para ver, no cambia la
+        # fecha con la que se registra nada).
+        self.selector_anio = SelectorAnioContable()
+        self.selector_anio.anio_cambiado.connect(self._cambiar_anio_vista)
+        top_layout.addWidget(self.selector_anio)
+        top_layout.addSpacing(24)
+
         # Botones de navegación
         self.btn_home = QPushButton(" Inicio")
         self.btn_assistant = QPushButton(" Auxiliar")
@@ -118,8 +130,13 @@ class MainWindow(QMainWindow):
         # Aviso de entorno (solo visible en pruebas).
         self.env_banner = EnvBanner()
 
+        # Aviso mientras se consulta un año que no es el actual.
+        self.aviso_anio = AvisoAnioPasado()
+        self.aviso_anio.volver.connect(lambda: self._cambiar_anio_vista(fiscal_year_actual()))
+
         # Layout principal
         main_layout.addWidget(top_bar)
+        main_layout.addWidget(self.aviso_anio)
         main_layout.addWidget(self.env_banner)
         main_layout.addWidget(self.update_banner)
         main_layout.addWidget(self.stack)
@@ -150,6 +167,18 @@ class MainWindow(QMainWindow):
         self.btn_members.setObjectName("NavBarButton")
         self.btn_data.setObjectName("NavBarButton")
 
+
+    def _cambiar_anio_vista(self, anio):
+        """Cambia el año contable que se consulta y repinta la vista actual."""
+        set_anio_vista(anio)
+        self.selector_anio.refrescar()
+        self.aviso_anio.actualizar()
+        self.anio_vista_cambiado.emit(str(anio))
+        actual = self.stack.currentWidget()
+        for nombre, vista in self.views.items():
+            if vista is actual:
+                self.show_view(nombre)
+                break
 
     def add_view(self, name, widget):
         """ Agrega una vista al stack y al diccionario de vistas. """
