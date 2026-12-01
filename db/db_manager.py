@@ -380,17 +380,27 @@ class DBManager:
         """
         from config import fiscal_year_bounds, fiscal_year_actual
         from datetime import date
+        # Fecha LOCAL (Colombia) de un recibo. `recibos.fecha` se guarda con
+        # CURRENT_TIMESTAMP del servidor, que está en UTC: un recibo hecho el 30
+        # de noviembre después de las 7 pm quedaría como 1 de diciembre. La
+        # fecha que ve el operador es la del libro auxiliar (`auxiliar.fecha`,
+        # texto 'YYYY-MM-DD'), así que se prefiere esa; la del recibo solo es
+        # respaldo si el recibo no tiene renglón en el auxiliar.
+        fecha_recibo = (
+            "COALESCE((SELECT MIN(a.fecha) FROM auxiliar a WHERE a.recibo = r.id), "
+            "to_char(r.fecha, 'YYYY-MM-DD'))"
+        )
         anio = str(anio or fiscal_year_actual())
         inicio, fin = fiscal_year_bounds(anio)
         cerrado = date.today().strftime("%Y-%m-%d") > fin
         cur = self.conn.cursor()
 
-        cur.execute("""
+        cur.execute(f"""
             SELECT
               (SELECT value FROM config WHERE key = 'total_salarios') AS salarios,
               (SELECT COALESCE(SUM(dr.monto),0) FROM detalle_recibo dr
                  JOIN recibos r ON r.id = dr.recibo_id
-                 WHERE dr.tipo_operacion = 'salario' AND r.fecha::date > %s)
+                 WHERE dr.tipo_operacion = 'salario' AND {fecha_recibo} > %s)
                  AS salarios_posteriores,
               (SELECT COALESCE(SUM(interes_mes),0) FROM liquidaciones
                  WHERE fecha_pago BETWEEN %s AND %s) AS intereses
@@ -402,7 +412,7 @@ class DBManager:
         # Saldo de cada socio a la fecha de cierre = saldo actual menos el
         # efecto neto de lo ocurrido después (aportes suman, retiros y
         # devoluciones restan).
-        cur.execute("""
+        cur.execute(f"""
             SELECT s.nombres, s.apellidos, COALESCE(s.activo,1) AS activo,
                    COALESCE(s.saldo,0) - COALESCE((
                      SELECT SUM(CASE dr.tipo_operacion
@@ -411,7 +421,7 @@ class DBManager:
                                   WHEN 'devolucion_total' THEN -dr.monto
                                   ELSE 0 END)
                      FROM detalle_recibo dr JOIN recibos r ON r.id = dr.recibo_id
-                     WHERE dr.socio_id = s.id AND r.fecha::date > %s
+                     WHERE dr.socio_id = s.id AND {fecha_recibo} > %s
                    ), 0) AS saldo
             FROM socios s ORDER BY s.nombres
         """, (fin,))
