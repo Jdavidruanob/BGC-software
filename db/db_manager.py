@@ -360,50 +360,87 @@ class DBManager:
             "intereses_total": intereses_total,
         }
 
-    def calcular_utilidades(self):
-        """Utilidades por socio del año fiscal en curso.
+    def calcular_utilidades(self, anio=None):
+        """Utilidades por socio de un año fiscal (por defecto, el que está en curso).
 
-            factor = (intereses del año - salarios pagados del año) / total de
-                      aportes de socios (histórico, `socios.saldo`)
-            utilidad_socio = saldo de aportes del socio (histórico) * factor
+            factor = (intereses del año - salarios pagados) / total de aportes
+                      de socios
+            utilidad_socio = saldo de aportes del socio * factor
 
         El factor se redondea a 5 decimales (así lo pidió el usuario); la
         utilidad de cada socio se redondea a pesos enteros, igual que el resto
         de cifras de dinero de la app.
+
+        Para que el resultado de un año fiscal ya cerrado no cambie con lo que
+        se haga después (aportes, retiros o salarios de diciembre en adelante),
+        los saldos y los salarios se toman **a la fecha de cierre** (30 de
+        noviembre): a lo actual se le deshacen los movimientos posteriores, que
+        quedan en `detalle_recibo` con la fecha de su recibo. En el año en curso
+        no hay movimientos posteriores al cierre, así que da lo mismo que antes.
         """
-        from config import fiscal_year_bounds, FISCAL_YEAR
-        inicio, fin = fiscal_year_bounds()
+        from config import fiscal_year_bounds, fiscal_year_actual
+        from datetime import date
+        anio = str(anio or fiscal_year_actual())
+        inicio, fin = fiscal_year_bounds(anio)
+        cerrado = date.today().strftime("%Y-%m-%d") > fin
         cur = self.conn.cursor()
 
         cur.execute("""
             SELECT
               (SELECT value FROM config WHERE key = 'total_salarios') AS salarios,
-              (SELECT COALESCE(SUM(saldo),0) FROM socios) AS total_aportes,
+              (SELECT COALESCE(SUM(dr.monto),0) FROM detalle_recibo dr
+                 JOIN recibos r ON r.id = dr.recibo_id
+                 WHERE dr.tipo_operacion = 'salario' AND r.fecha::date > %s)
+                 AS salarios_posteriores,
               (SELECT COALESCE(SUM(interes_mes),0) FROM liquidaciones
                  WHERE fecha_pago BETWEEN %s AND %s) AS intereses
-        """, (inicio, fin))
+        """, (fin, inicio, fin))
         row = cur.fetchone()
-        salarios = int(row["salarios"] or 0)
-        total_aportes = int(row["total_aportes"] or 0)
+        salarios = int(row["salarios"] or 0) - int(row["salarios_posteriores"] or 0)
         intereses = int(row["intereses"] or 0)
 
-        factor = round((intereses - salarios) / total_aportes, 5) if total_aportes else 0.0
-
+        # Saldo de cada socio a la fecha de cierre = saldo actual menos el
+        # efecto neto de lo ocurrido después (aportes suman, retiros y
+        # devoluciones restan).
         cur.execute("""
-            SELECT nombres, apellidos, COALESCE(saldo,0) AS saldo
-            FROM socios WHERE COALESCE(activo,1) = 1 ORDER BY nombres
-        """)
-        detalle = [
-            {
-                "socio": f"{r['nombres']} {r['apellidos']}",
-                "saldo": int(r["saldo"] or 0),
-                "utilidad": round(int(r["saldo"] or 0) * factor),
-            }
+            SELECT s.nombres, s.apellidos, COALESCE(s.activo,1) AS activo,
+                   COALESCE(s.saldo,0) - COALESCE((
+                     SELECT SUM(CASE dr.tipo_operacion
+                                  WHEN 'aporte' THEN dr.monto
+                                  WHEN 'retiro' THEN -dr.monto
+                                  WHEN 'devolucion_total' THEN -dr.monto
+                                  ELSE 0 END)
+                     FROM detalle_recibo dr JOIN recibos r ON r.id = dr.recibo_id
+                     WHERE dr.socio_id = s.id AND r.fecha::date > %s
+                   ), 0) AS saldo
+            FROM socios s ORDER BY s.nombres
+        """, (fin,))
+        socios = [
+            {"socio": f"{r['nombres']} {r['apellidos']}", "saldo": int(r["saldo"] or 0),
+             "activo": int(r["activo"])}
             for r in cur.fetchall()
         ]
 
+        total_aportes = sum(s["saldo"] for s in socios)
+        factor = round((intereses - salarios) / total_aportes, 5) if total_aportes else 0.0
+
+        # En un año cerrado solo se listan los socios con saldo a esa fecha; en
+        # el año en curso, como siempre, los activos.
+        detalle = [
+            {
+                "socio": s["socio"],
+                "saldo": s["saldo"],
+                "utilidad": round(s["saldo"] * factor),
+            }
+            for s in socios
+            if s["saldo"] > 0 or (s["activo"] == 1 and not cerrado)
+        ]
+
         return {
-            "anio": FISCAL_YEAR,
+            "anio": anio,
+            "inicio": inicio,
+            "fin": fin,
+            "cerrado": cerrado,
             "intereses": intereses,
             "salarios": salarios,
             "total_aportes": total_aportes,

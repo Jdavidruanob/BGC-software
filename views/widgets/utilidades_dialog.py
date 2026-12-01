@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QFrame, QLabel, QPushButton,
+    QComboBox, QWidget,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
 )
 from PySide6.QtCore import Qt
@@ -33,48 +34,48 @@ def _decimal(x, decimales):
 
 
 class UtilidadesDialog(QDialog):
-    """Muestra la utilidad calculada por socio para el año fiscal en curso.
+    """Muestra la utilidad calculada por socio de un año fiscal a elección.
 
     Explica el cálculo paso a paso (para que cualquiera pueda comprobarlo) y
     lista a cada socio con su saldo de aportes y su utilidad. No exporta a
     Excel todavía, eso queda para una plantilla futura.
+
+    `calcular(anio)` devuelve los datos de ese año (ver
+    `DBManager.calcular_utilidades`); `anios` son los años ofrecidos en el
+    selector y `anio_inicial` el que se muestra al abrir.
     """
 
-    def __init__(self, data, parent=None):
+    def __init__(self, calcular, anios, anio_inicial, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"Utilidades de socios — Año {data['anio']}")
+        self._calcular = calcular
+        self.setWindowTitle("Utilidades de socios")
         self.setModal(True)
         self.setMinimumSize(760, 720)
 
-        intereses = data["intereses"]
-        salarios = data["salarios"]
-        total_aportes = data["total_aportes"]
-        factor = data["factor"]
-        a_repartir = intereses - salarios
-        repartido = sum(d["utilidad"] for d in data["detalle"])
-        diferencia = a_repartir - repartido
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(24, 20, 24, 20)
+        self._layout.setSpacing(12)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(12)
-
-        titulo = QLabel(f"Utilidades de socios — Año {data['anio']}")
+        encabezado = QHBoxLayout()
+        titulo = QLabel("Utilidades de socios — Año fiscal")
         titulo.setStyleSheet("font-size:20px;font-weight:bold;color:#111827;")
-        layout.addWidget(titulo)
+        encabezado.addWidget(titulo)
+        self.selector = QComboBox()
+        self.selector.setStyleSheet("font-size:18px;font-weight:bold;")
+        self.selector.setMinimumHeight(36)
+        for a in anios:
+            self.selector.addItem(str(a), str(a))
+        self.selector.setCurrentIndex(max(0, self.selector.findData(str(anio_inicial))))
+        encabezado.addWidget(self.selector)
+        encabezado.addStretch()
+        self._layout.addLayout(encabezado)
 
-        layout.addWidget(self._cuadro_calculo(
-            data["anio"], intereses, salarios, a_repartir, total_aportes, factor))
-
-        regla = QLabel(
-            "<b>Utilidad de cada socio</b> = su saldo de aportes × el factor"
-        )
-        regla.setStyleSheet("font-size:15px;color:#111827;")
-        layout.addWidget(regla)
-
-        layout.addWidget(self._tabla(data["detalle"]), 1)
-
-        layout.addWidget(self._pie(a_repartir, repartido, diferencia,
-                                   len(data["detalle"]), total_aportes))
+        # Todo lo que depende del año vive aquí y se rehace al cambiar el selector.
+        self._cuerpo = QWidget()
+        self._cuerpo_layout = QVBoxLayout(self._cuerpo)
+        self._cuerpo_layout.setContentsMargins(0, 0, 0, 0)
+        self._cuerpo_layout.setSpacing(12)
+        self._layout.addWidget(self._cuerpo, 1)
 
         botones = QHBoxLayout()
         botones.addStretch()
@@ -83,7 +84,74 @@ class UtilidadesDialog(QDialog):
         btn_cerrar.setMinimumHeight(36)
         btn_cerrar.clicked.connect(self.accept)
         botones.addWidget(btn_cerrar)
-        layout.addLayout(botones)
+        self._layout.addLayout(botones)
+
+        self.selector.currentIndexChanged.connect(self._al_cambiar_anio)
+        self._mostrar(self.selector.currentData())
+
+    def _al_cambiar_anio(self, _indice):
+        self._mostrar(self.selector.currentData())
+
+    def _mostrar(self, anio):
+        """Calcula y dibuja el año elegido, reemplazando lo que hubiera."""
+        while self._cuerpo_layout.count():
+            item = self._cuerpo_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        try:
+            data = self._calcular(anio)
+        except Exception as e:
+            print(f"❌ Error calculando utilidades {anio}: {e}")
+            aviso = QLabel("No se pudieron calcular las utilidades de este año.")
+            aviso.setStyleSheet("font-size:16px;color:#b91c1c;")
+            self._cuerpo_layout.addWidget(aviso)
+            self._cuerpo_layout.addStretch()
+            return
+
+        self.setWindowTitle(f"Utilidades de socios — Año {data['anio']}")
+        intereses = data["intereses"]
+        salarios = data["salarios"]
+        total_aportes = data["total_aportes"]
+        factor = data["factor"]
+        a_repartir = intereses - salarios
+        repartido = sum(d["utilidad"] for d in data["detalle"])
+        diferencia = a_repartir - repartido
+        lay = self._cuerpo_layout
+
+        lay.addWidget(self._periodo(data))
+
+        lay.addWidget(self._cuadro_calculo(
+            data["anio"], intereses, salarios, a_repartir, total_aportes, factor))
+
+        regla = QLabel(
+            "<b>Utilidad de cada socio</b> = su saldo de aportes × el factor"
+        )
+        regla.setStyleSheet("font-size:15px;color:#111827;")
+        lay.addWidget(regla)
+
+        lay.addWidget(self._tabla(data["detalle"]), 1)
+
+        lay.addWidget(self._pie(a_repartir, repartido, diferencia,
+                                len(data["detalle"]), total_aportes))
+
+    def _periodo(self, data):
+        def fecha(iso):
+            a, m, d = iso.split("-")
+            return f"{int(d)}/{int(m)}/{a}"
+
+        corte = (
+            f"Los saldos de aportes y los salarios son los que había al "
+            f"<b>{fecha(data['fin'])}</b>, sin contar lo que se haya hecho después."
+            if data["cerrado"] else
+            "Año fiscal en curso: los saldos de aportes son los de hoy."
+        )
+        lbl = QLabel(
+            f"Periodo: del <b>{fecha(data['inicio'])}</b> al <b>{fecha(data['fin'])}</b>. {corte}"
+        )
+        lbl.setWordWrap(True)
+        lbl.setStyleSheet("font-size:14px;color:#374151;")
+        return lbl
 
     # ------------------------------------------------------------------ partes
     def _cuadro_calculo(self, anio, intereses, salarios, a_repartir, total_aportes, factor):

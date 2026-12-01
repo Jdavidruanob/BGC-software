@@ -359,13 +359,24 @@ class DataPage(QWidget):
         self.scroll.setWidget(content)
 
     def _on_calcular_utilidades(self):
-        try:
-            data = self.db_manager.calcular_utilidades()
-        except Exception as e:
-            print(f"❌ Error calculando utilidades: {e}")
-            show_error(self, "Calcular Utilidades", "No se pudieron calcular las utilidades.")
-            return
-        UtilidadesDialog(data, parent=self).exec()
+        from datetime import date
+        from config import fiscal_year_actual
+
+        actual = int(fiscal_year_actual())
+        # Del 1 al 31 de diciembre arranca el año fiscal nuevo (casi sin datos);
+        # lo que se quiere ver entonces es el que acaba de cerrar.
+        inicial = actual - 1 if date.today().month == 12 else actual
+
+        def calcular(anio):
+            try:
+                return self.db_manager.calcular_utilidades(anio)
+            except Exception:
+                # Una consulta fallida deja la sesión de Postgres en
+                # "transacción abortada"; se limpia para no arrastrar el error.
+                self.db_manager.conn.rollback()
+                raise
+
+        UtilidadesDialog(calcular, [actual, actual - 1], inicial, parent=self).exec()
 
     def refresh_view(self):
         print("🔁 Refrescando vista data")

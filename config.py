@@ -122,16 +122,27 @@ else:
     FISCAL_YEAR = str(today.year)
 
 
-def fiscal_year_bounds():
-    """Rango (inicio, fin) del año fiscal actual, como 'YYYY-MM-DD'.
+def fiscal_year_actual(hoy=None):
+    """Año fiscal (str) de `hoy`, calculado en el momento de la llamada.
 
-    El año fiscal FISCAL_YEAR va del 1 de diciembre del año calendario
-    anterior al 30 de noviembre de FISCAL_YEAR. Se usa para limitar los
-    reportes (aportes, intereses) a lo transcurrido en el año fiscal en
-    curso, sin arrastrar historial de años anteriores.
+    `FISCAL_YEAR` se fija una sola vez al abrir la app; si queda abierta de un
+    30 de noviembre al 1 de diciembre no cambia. Esta función sí.
     """
-    inicio = date(int(FISCAL_YEAR) - 1, 12, 1)
-    fin = date(int(FISCAL_YEAR), 11, 30)
+    hoy = hoy or date.today()
+    return str(hoy.year + 1) if hoy.month == 12 else str(hoy.year)
+
+
+def fiscal_year_bounds(anio=None):
+    """Rango (inicio, fin) de un año fiscal, como 'YYYY-MM-DD'.
+
+    El año fiscal `anio` (por defecto FISCAL_YEAR, el de la app) va del 1 de
+    diciembre del año calendario anterior al 30 de noviembre de `anio`. Se usa
+    para limitar los reportes (aportes, intereses, utilidades) a lo transcurrido
+    en ese año fiscal, sin arrastrar historial de años anteriores.
+    """
+    anio = int(anio or FISCAL_YEAR)
+    inicio = date(anio - 1, 12, 1)
+    fin = date(anio, 11, 30)
     return inicio.strftime("%Y-%m-%d"), fin.strftime("%Y-%m-%d")
 
 
