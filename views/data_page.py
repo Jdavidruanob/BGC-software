@@ -378,7 +378,29 @@ class DataPage(QWidget):
                 self.db_manager.conn.rollback()
                 raise
 
-        UtilidadesDialog(calcular, [actual, actual - 1], inicial, parent=self).exec()
+        def generar_excel(anio):
+            """Pide dónde guardar y genera el Excel; None si se cancela."""
+            import os
+            from PySide6.QtWidgets import QFileDialog
+            from config import DATA_ROOT_FOLDER
+            from utils.estado_cuentas_generator import generar_estado_de_cuentas
+            try:
+                data = self.db_manager.estado_de_cuentas(anio)
+            except Exception:
+                self.db_manager.conn.rollback()
+                raise
+            sugerido = os.path.join(DATA_ROOT_FOLDER, str(anio),
+                                    f"Estado de cuentas {anio}.xlsx")
+            ruta, _ = QFileDialog.getSaveFileName(
+                self, "Guardar Estado de cuentas", sugerido, "Excel (*.xlsx)")
+            if not ruta:
+                return None
+            if not ruta.lower().endswith(".xlsx"):
+                ruta += ".xlsx"
+            return generar_estado_de_cuentas(data, ruta)
+
+        UtilidadesDialog(calcular, [actual, actual - 1], inicial,
+                         generar_excel=generar_excel, parent=self).exec()
 
     def refresh_view(self):
         print("🔁 Refrescando vista data")
