@@ -262,8 +262,8 @@ class DataPage(QWidget):
         row1.addWidget(self._kpi("Aportes de socios", money(m["aportes_socios"]), PRIMARY_COLOR), 0, 1)
         row1.addWidget(self._kpi("Cartera por cobrar", money(m["cartera"]), PRIMARY_COLOR), 0, 2)
         row1.addWidget(self._kpi(
-            "Administración", money(m["administracion"]), PRIMARY_COLOR,
-            f"Papelería {money(m['papeleria'])} · Mora {money(m['mora_acumulada'])}"), 0, 3)
+            "Administración (acumulado)", money(m["administracion"]), PRIMARY_COLOR,
+            f"Papelería {money(m['papeleria'])} · Mora {money(m['mora_acumulada'])} · como en Inicio"), 0, 3)
         root.addLayout(row1)
 
         # Salarios pagados: acumulado del año. Va en su propia fila porque no
@@ -294,6 +294,19 @@ class DataPage(QWidget):
             rowk.addWidget(self._kpi(
                 f"Intereses recaudados ({get_anio_vista()})", money(extra["intereses_total"]), PRIMARY_COLOR), 0, 1)
             root.addLayout(rowk)
+
+            # Administración DEL AÑO: solo lo cobrado en los recibos de este año,
+            # sin el saldo anterior que trae el acumulado de arriba. Es lo que se
+            # puede comparar con la hoja de gastos de administración del año.
+            rowa = QGridLayout()
+            rowa.setSpacing(14)
+            rowa.addWidget(self._kpi(
+                f"Papelería cobrada ({get_anio_vista()})", money(extra["papeleria_total"]), VERDE,
+                "Suma de los recibos del año"), 0, 0)
+            rowa.addWidget(self._kpi(
+                f"Mora cobrada ({get_anio_vista()})", money(extra["mora_total"]), VERDE,
+                "Suma de los recibos del año"), 0, 1)
+            root.addLayout(rowa)
 
             # Comparativo mensual: Aportes vs Intereses (barras agrupadas).
             meses_union = sorted(

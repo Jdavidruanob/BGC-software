@@ -358,6 +358,19 @@ class DBManager:
             f"SELECT COALESCE(SUM(a.monto),0) AS t FROM auxiliar a "
             f"WHERE {self._INTERES_ABONO_SQL} AND a.fecha BETWEEN %s AND %s", (inicio, fin))
         intereses_total += int(cur.fetchone()["t"] or 0)
+
+        # 4) Administración DEL AÑO, sumada de los recibos del año (fecha local):
+        #    papelería cobrada (3.000 por aporte, salvo que no se cobre) y mora
+        #    cobrada. No incluye el saldo anterior que trae el contador de Inicio
+        #    (`total_admin` / `total_mora`): sirve para compararlo con lo que la
+        #    cooperativa cuadra a mano cada año.
+        cur.execute(
+            f"SELECT COALESCE(SUM(d.papeleria),0) AS pap, COALESCE(SUM(d.abono_mora),0) AS mora "
+            f"FROM detalle_recibo d JOIN recibos r ON r.id = d.recibo_id "
+            f"WHERE {self._FECHA_RECIBO_SQL} BETWEEN %s AND %s", (inicio, fin))
+        adm = cur.fetchone()
+        papeleria_total = int(adm["pap"] or 0)
+        mora_total = int(adm["mora"] or 0)
         cur.execute(
             "SELECT COALESCE(SUM(dr.monto),0) AS t FROM detalle_recibo dr "
             "JOIN recibos r ON r.id = dr.recibo_id "
@@ -370,6 +383,8 @@ class DBManager:
             "intereses_mes": intereses_mes,
             "aportes_total": aportes_total,
             "intereses_total": intereses_total,
+            "papeleria_total": papeleria_total,
+            "mora_total": mora_total,
         }
 
     # Intereses cobrados en un abono a capital. El abono lo registra la app solo
