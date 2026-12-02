@@ -219,7 +219,7 @@ class UtilidadesDialog(QDialog):
 
         texto_pagos = f" ({pagos_salario} pagos)" if pagos_salario is not None else ""
         pasos = [
-            ("1.", f"Intereses cobrados en el año {anio}", _dinero(intereses), False),
+            ("1.", f"Intereses cobrados en el año {anio} (cuotas y abonos)", _dinero(intereses), False),
             ("2.", f"Menos: salarios pagados{texto_pagos}", f"− {_dinero(salarios)}", False),
             ("3.", "Utilidad a repartir  (1 − 2)", _dinero(a_repartir), True),
             ("4.", "Total de aportes de todos los socios", _dinero(total_aportes), False),

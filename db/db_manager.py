@@ -335,9 +335,14 @@ class DBManager:
 
         # 2) Intereses pagados por mes (cuotas ya pagadas).
         cur.execute(
-            "SELECT substr(fecha_pago,1,7) AS mes, COALESCE(SUM(interes_mes),0) AS total "
-            "FROM liquidaciones WHERE fecha_pago BETWEEN %s AND %s "
-            "GROUP BY substr(fecha_pago,1,7) ORDER BY mes DESC LIMIT %s", (inicio, fin, meses))
+            "SELECT mes, SUM(total) AS total FROM ("
+            " SELECT substr(fecha_pago,1,7) AS mes, SUM(interes_mes) AS total "
+            " FROM liquidaciones WHERE fecha_pago BETWEEN %s AND %s GROUP BY 1 "
+            " UNION ALL "
+            f" SELECT substr(a.fecha,1,7), SUM(a.monto) FROM auxiliar a "
+            f" WHERE {self._INTERES_ABONO_SQL} AND a.fecha BETWEEN %s AND %s GROUP BY 1"
+            ") x GROUP BY mes ORDER BY mes DESC LIMIT %s",
+            (inicio, fin, inicio, fin, meses))
         intereses_mes = [{"mes": r["mes"], "total": int(r["total"] or 0)}
                          for r in cur.fetchall()][::-1]
 
@@ -346,6 +351,10 @@ class DBManager:
             "SELECT COALESCE(SUM(interes_mes),0) AS t FROM liquidaciones "
             "WHERE fecha_pago BETWEEN %s AND %s", (inicio, fin))
         intereses_total = int(cur.fetchone()["t"] or 0)
+        cur.execute(
+            f"SELECT COALESCE(SUM(a.monto),0) AS t FROM auxiliar a "
+            f"WHERE {self._INTERES_ABONO_SQL} AND a.fecha BETWEEN %s AND %s", (inicio, fin))
+        intereses_total += int(cur.fetchone()["t"] or 0)
         cur.execute(
             "SELECT COALESCE(SUM(dr.monto),0) AS t FROM detalle_recibo dr "
             "JOIN recibos r ON r.id = dr.recibo_id "
@@ -359,6 +368,16 @@ class DBManager:
             "aportes_total": aportes_total,
             "intereses_total": intereses_total,
         }
+
+    # Intereses cobrados en un abono a capital. El abono lo registra la app solo
+    # como capital, y la cooperativa cobra aparte el interés (1% del abono): se
+    # anota como un renglón del libro auxiliar con motivo «Interes Abono R###» y
+    # la letra del crédito en `id_credito`. Se cuentan como interés pagado por
+    # el/los dueños de ese crédito. Solo valen los que tienen un crédito real.
+    _INTERES_ABONO_SQL = (
+        "a.tipo LIKE 'Interes Abono%%' AND EXISTS ("
+        "SELECT 1 FROM socio_credito sc WHERE sc.credito_letra::text = a.id_credito)"
+    )
 
     # Fecha LOCAL (Colombia) de un recibo. `recibos.fecha` se guarda con
     # CURRENT_TIMESTAMP del servidor, que está en UTC: un recibo hecho el 30
@@ -449,6 +468,11 @@ class DBManager:
             WHERE fecha_pago BETWEEN %s AND %s
         """, (inicio, fin))
         intereses = int(cur.fetchone()["intereses"] or 0)
+        cur.execute(
+            f"SELECT COALESCE(SUM(a.monto),0) AS t FROM auxiliar a "
+            f"WHERE {self._INTERES_ABONO_SQL} AND a.fecha BETWEEN %s AND %s", (inicio, fin))
+        intereses_abonos = int(cur.fetchone()["t"] or 0)
+        intereses += intereses_abonos
         salarios, pagos_salario = self._salarios_del_anio(
             cur, inicio, fin if cerrado else date.today().strftime("%Y-%m-%d"))
 
@@ -477,6 +501,7 @@ class DBManager:
             "fin": fin,
             "cerrado": cerrado,
             "intereses": intereses,
+            "intereses_abonos": intereses_abonos,
             "salarios": salarios,
             "pagos_salario": pagos_salario,
             "total_aportes": total_aportes,
@@ -493,7 +518,8 @@ class DBManager:
         un año ya cerrado) con las mismas reglas que `calcular_utilidades`.
 
         - `aportes`: saldo de aportes a la fecha de cierre (`_saldos_al_cierre`).
-        - `intereses`: intereses pagados DENTRO del año (por `fecha_pago`).
+        - `intereses`: intereses pagados DENTRO del año: los de las cuotas (por
+          `fecha_pago`) más los cobrados en abonos a capital («Interes Abono»).
         - `saldo_credito`: capital que se debía a la fecha de cierre. Mismo
           criterio que el tablero ("Cartera por cobrar"): en la primera cuota
           sin pagar a esa fecha, `saldo_capital + valor_cuota`. Un crédito con
@@ -501,8 +527,8 @@ class DBManager:
         - `salario`: pagos de salario del libro auxiliar dentro del año
           (`_salarios_del_anio`); se espera que sean 12, si no se avisa.
         - `caja`: hoy, `saldo_en_caja`; en un año cerrado, el saldo del último
-          renglón del libro auxiliar con fecha hasta el cierre (los renglones se
-          guardan en orden cronológico, el saldo es corrido).
+          renglón del libro auxiliar con fecha hasta el cierre (el saldo es
+          corrido; el último se elige por fecha y luego por id).
 
         Lo que no se puede reconstruir con certeza va en `advertencias` para
         que el Excel lo diga, en vez de dar una cifra que parece exacta.
@@ -549,14 +575,24 @@ class DBManager:
                 JOIN socios_por_letra spl ON spl.credito_letra = l.credito_letra
                 WHERE l.fecha_pago BETWEEN %s AND %s
                 GROUP BY sc.socio_id
+            ),
+            intereses_abono AS (
+                SELECT sc.socio_id, SUM(a.monto::numeric / spl.n) AS intereses
+                FROM auxiliar a
+                JOIN socio_credito sc ON sc.credito_letra::text = a.id_credito
+                JOIN socios_por_letra spl ON spl.credito_letra = sc.credito_letra
+                WHERE a.tipo LIKE 'Interes Abono%%' AND a.fecha BETWEEN %s AND %s
+                GROUP BY sc.socio_id
             )
             SELECT s.id,
-                   COALESCE(ROUND(d.deuda), 0)::bigint     AS saldo_credito,
-                   COALESCE(ROUND(i.intereses), 0)::bigint AS intereses
+                   COALESCE(ROUND(d.deuda), 0)::bigint AS saldo_credito,
+                   (COALESCE(ROUND(i.intereses), 0) + COALESCE(ROUND(ia.intereses), 0))::bigint
+                       AS intereses
             FROM socios s
-            LEFT JOIN deuda_por_socio d     ON d.socio_id = s.id
-            LEFT JOIN intereses_por_socio i ON i.socio_id = s.id
-        """, (fin, fin, inicio, fin))
+            LEFT JOIN deuda_por_socio d      ON d.socio_id = s.id
+            LEFT JOIN intereses_por_socio i  ON i.socio_id = s.id
+            LEFT JOIN intereses_abono ia     ON ia.socio_id = s.id
+        """, (fin, fin, inicio, fin, inicio, fin))
         extra = {r["id"]: r for r in cur.fetchall()}
 
         def sin_tildes(t):
@@ -590,9 +626,11 @@ class DBManager:
                 f"ni sobre ninguno.")
 
         if cerrado:
+            # Por fecha y luego por id: un renglón agregado después con una fecha
+            # pasada no debe quedar como "el último" solo por tener un id alto.
             cur.execute(
-                "SELECT saldo FROM auxiliar WHERE fecha <= %s ORDER BY id DESC LIMIT 1",
-                (fin,))
+                "SELECT saldo FROM auxiliar WHERE fecha <= %s "
+                "ORDER BY fecha DESC, id DESC LIMIT 1", (fin,))
             r = cur.fetchone()
             if r is None:
                 caja = 0

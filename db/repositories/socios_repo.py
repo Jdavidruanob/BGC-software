@@ -90,18 +90,30 @@ class SociosRepository:
                     JOIN socios_por_letra spl ON spl.credito_letra = l.credito_letra
                     WHERE l.fecha_pago BETWEEN %s AND %s
                     GROUP BY sc.socio_id
+                ),
+                -- Intereses cobrados en abonos a capital: renglones «Interes Abono»
+                -- del libro auxiliar, con la letra del crédito en id_credito.
+                intereses_abono AS (
+                    SELECT sc.socio_id, SUM(a.monto::numeric / spl.n) AS intereses
+                    FROM auxiliar a
+                    JOIN socio_credito sc ON sc.credito_letra::text = a.id_credito
+                    JOIN socios_por_letra spl ON spl.credito_letra = sc.credito_letra
+                    WHERE a.tipo LIKE 'Interes Abono%%' AND a.fecha BETWEEN %s AND %s
+                    GROUP BY sc.socio_id
                 )
                 SELECT s.*,
                        (SELECT COUNT(*) FROM socio_credito sc WHERE sc.socio_id = s.id)
                            AS creditos,
                        COALESCE(ROUND(d.deuda), 0)::bigint      AS saldo_credito,
-                       COALESCE(ROUND(i.intereses), 0)::bigint  AS intereses
+                       (COALESCE(ROUND(i.intereses), 0)
+                        + COALESCE(ROUND(ia.intereses), 0))::bigint AS intereses
                 FROM socios s
                 LEFT JOIN deuda_por_socio d     ON d.socio_id = s.id
                 LEFT JOIN intereses_por_socio i ON i.socio_id = s.id
+                LEFT JOIN intereses_abono ia    ON ia.socio_id = s.id
                 WHERE COALESCE(s.activo, 1) = 1
                 ORDER BY s.nombres
-            """, (inicio, fin))
+            """, (inicio, fin, inicio, fin))
             return [dict(row) for row in cursor.fetchall()]
         except Exception as e:
             print(f"❌ Error obteniendo socios completos: {e}")
