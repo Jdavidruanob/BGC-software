@@ -6,10 +6,32 @@ Datos, pero no cambia la fecha con la que se registra nada.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QPointF
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QWidget
 
 from config import anios_contables, get_anio_vista, fiscal_year_actual
+
+
+class _ComboConFlecha(QComboBox):
+    """Combo que dibuja su propia flecha «⌄».
+
+    Con el estilo QSS de la app (esquinas redondeadas, sin borde) Qt deja de
+    pintar la flecha del desplegable y parece una caja de texto. Se dibuja a
+    mano en vez de depender de un ícono que haya que empaquetar.
+    """
+
+    def paintEvent(self, evento):
+        super().paintEvent(evento)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pen = QPen(QColor("#1a365d"), 2.4)
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        p.setPen(pen)
+        cx, cy = self.width() - 18, self.height() / 2
+        p.drawPolyline([QPointF(cx - 5, cy - 2.5), QPointF(cx, cy + 2.5), QPointF(cx + 5, cy - 2.5)])
+        p.end()
 
 
 class SelectorAnioContable(QWidget):
@@ -28,14 +50,15 @@ class SelectorAnioContable(QWidget):
             "color:white;font-size:15px;font-weight:bold;background:transparent;")
         layout.addWidget(etiqueta)
 
-        self.combo = QComboBox()
+        self.combo = _ComboConFlecha()
         self.combo.setMinimumHeight(36)
-        self.combo.setMinimumWidth(110)
+        self.combo.setMinimumWidth(140)
         self.combo.setCursor(Qt.PointingHandCursor)
         self.combo.setStyleSheet(
             "QComboBox{background:white;color:#1a365d;font-size:17px;font-weight:bold;"
-            "border-radius:8px;padding:2px 12px;}"
-            "QComboBox::drop-down{border:none;width:28px;}"
+            "border:2px solid #93c5fd;border-radius:8px;padding:2px 30px 2px 12px;}"
+            "QComboBox:hover{border-color:#ffffff;}"
+            "QComboBox::drop-down{border:none;width:30px;}"
             "QComboBox QAbstractItemView{background:white;color:#1a365d;font-size:16px;"
             "selection-background-color:#dbeafe;selection-color:#1a365d;}"
         )
