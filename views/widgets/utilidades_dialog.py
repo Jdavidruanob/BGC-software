@@ -151,7 +151,8 @@ class UtilidadesDialog(QDialog):
         salarios = data["salarios"]
         total_aportes = data["total_aportes"]
         factor = data["factor"]
-        a_repartir = intereses - salarios
+        ajuste = data.get("ajuste", 0)
+        a_repartir = intereses - salarios + ajuste
         repartido = sum(d["utilidad"] for d in data["detalle"])
         diferencia = a_repartir - repartido
         lay = self._cuerpo_layout
@@ -160,7 +161,7 @@ class UtilidadesDialog(QDialog):
 
         lay.addWidget(self._cuadro_calculo(
             data["anio"], intereses, salarios, a_repartir, total_aportes, factor,
-            data.get("pagos_salario")))
+            data.get("pagos_salario"), ajuste, data.get("ajuste_nota", "")))
 
         if data["cerrado"] and data.get("pagos_salario") != 12:
             aviso = QLabel(
@@ -204,7 +205,7 @@ class UtilidadesDialog(QDialog):
 
     # ------------------------------------------------------------------ partes
     def _cuadro_calculo(self, anio, intereses, salarios, a_repartir, total_aportes, factor,
-                        pagos_salario=None):
+                        pagos_salario=None, ajuste=0, ajuste_nota=""):
         """Cálculo del factor, un paso por renglón."""
         marco = QFrame()
         marco.setStyleSheet(
@@ -221,9 +222,21 @@ class UtilidadesDialog(QDialog):
         pasos = [
             ("1.", f"Intereses cobrados en el año {anio} (cuotas y abonos)", _dinero(intereses), False),
             ("2.", f"Menos: salarios pagados{texto_pagos}", f"− {_dinero(salarios)}", False),
-            ("3.", "Utilidad a repartir  (1 − 2)", _dinero(a_repartir), True),
-            ("4.", "Total de aportes de todos los socios", _dinero(total_aportes), False),
-            ("5.", "Factor  (3 ÷ 4)", _decimal(factor, 5), True),
+        ]
+        formula = "1 − 2"
+        n = 3
+        if ajuste:
+            if ajuste < 0:
+                pasos.append((f"{n}.", "Menos: ajuste de cierre (ver nota)", f"− {_dinero(-ajuste)}", False))
+                formula += f" − {n}"
+            else:
+                pasos.append((f"{n}.", "Más: ajuste de cierre (ver nota)", f"+ {_dinero(ajuste)}", False))
+                formula += f" + {n}"
+            n += 1
+        pasos += [
+            (f"{n}.", f"Utilidad a repartir  ({formula})", _dinero(a_repartir), True),
+            (f"{n + 1}.", "Total de aportes de todos los socios", _dinero(total_aportes), False),
+            (f"{n + 2}.", f"Factor  ({n} ÷ {n + 1})", _decimal(factor, 5), True),
         ]
         for fila, (num, texto, valor, resaltar) in enumerate(pasos):
             peso = "font-weight:bold;" if resaltar else ""
@@ -245,6 +258,11 @@ class UtilidadesDialog(QDialog):
         por_mil.setWordWrap(True)
         por_mil.setStyleSheet("color:#374151;")
         grilla.addWidget(por_mil, len(pasos), 0, 1, 3)
+        if ajuste and ajuste_nota:
+            nota = QLabel(f"<i>Nota sobre el ajuste:</i> {ajuste_nota}")
+            nota.setWordWrap(True)
+            nota.setStyleSheet("color:#92400e;font-size:13px;")
+            grilla.addWidget(nota, len(pasos) + 1, 0, 1, 3)
         return marco
 
     def _tabla(self, detalle):
@@ -291,7 +309,7 @@ class UtilidadesDialog(QDialog):
         pie.setStyleSheet("font-size:15px;color:#111827;")
         texto = (
             f"<b>Total repartido entre los socios: {_dinero(repartido)}</b><br>"
-            f"Utilidad a repartir (paso 3): {_dinero(a_repartir)}"
+            f"Utilidad a repartir: {_dinero(a_repartir)}"
         )
         if diferencia:
             # El factor es exacto: solo el redondeo de cada utilidad a pesos

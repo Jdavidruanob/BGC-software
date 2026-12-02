@@ -434,6 +434,20 @@ class DBManager:
         r = cur.fetchone()
         return int(r["total"] or 0), int(r["pagos"] or 0)
 
+    def _ajuste_utilidades(self, cur, anio):
+        """(ajuste, nota) de cierre del año, de las claves `utilidades_ajuste_<año>`.
+
+        Es un valor que se suma (o resta, si es negativo) a lo que se reparte,
+        para dejar a la vista una diferencia de caja que todavía no se ha podido
+        explicar. Se guarda en `config`; si no existe, es 0.
+        """
+        cur.execute(
+            "SELECT key, value FROM config WHERE key IN (%s, %s)",
+            (f"utilidades_ajuste_{anio}", f"utilidades_ajuste_{anio}_nota"))
+        cfg = {r["key"]: r["value"] for r in cur.fetchall()}
+        return int(cfg.get(f"utilidades_ajuste_{anio}") or 0), \
+            cfg.get(f"utilidades_ajuste_{anio}_nota") or ""
+
     def calcular_utilidades(self, anio=None):
         """Utilidades por socio de un año fiscal (por defecto, el que está en curso).
 
@@ -447,7 +461,8 @@ class DBManager:
         dinero de la app.
 
         Los salarios son los pagos 'Pago Salario' del libro auxiliar dentro del
-        año (`_salarios_del_anio`), no el contador acumulado.
+        año (`_salarios_del_anio`), no el contador acumulado. Al reparto se le
+        suma el ajuste de cierre del año, si existe (`_ajuste_utilidades`).
 
         Para que el resultado de un año fiscal ya cerrado no cambie con lo que
         se haga después (aportes, retiros o salarios de diciembre en adelante),
@@ -481,7 +496,8 @@ class DBManager:
             s["socio"] = f"{s['nombres']} {s['apellidos']}"
 
         total_aportes = sum(s["saldo"] for s in socios)
-        factor = (intereses - salarios) / total_aportes if total_aportes else 0.0
+        ajuste, ajuste_nota = self._ajuste_utilidades(cur, anio)
+        factor = ((intereses - salarios + ajuste) / total_aportes) if total_aportes else 0.0
 
         # En un año cerrado solo se listan los socios con saldo a esa fecha; en
         # el año en curso, como siempre, los activos.
@@ -504,6 +520,8 @@ class DBManager:
             "intereses_abonos": intereses_abonos,
             "salarios": salarios,
             "pagos_salario": pagos_salario,
+            "ajuste": ajuste,
+            "ajuste_nota": ajuste_nota,
             "total_aportes": total_aportes,
             "factor": factor,
             "detalle": detalle,
@@ -619,6 +637,7 @@ class DBManager:
             del f["_orden"]
 
         salario, pagos_salario = self._salarios_del_anio(cur, inicio, corte)
+        ajuste, ajuste_nota = self._ajuste_utilidades(cur, anio)
         if cerrado and pagos_salario != 12:
             advertencias.append(
                 f"Se encontraron {pagos_salario} pagos de salario en el libro auxiliar "
@@ -668,6 +687,8 @@ class DBManager:
             "socios": filas,
             "salario": salario,
             "pagos_salario": pagos_salario,
+            "ajuste": ajuste,
+            "ajuste_nota": ajuste_nota,
             "caja": caja,
             "advertencias": advertencias,
         }

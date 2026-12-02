@@ -71,12 +71,16 @@ def generar_estado_de_cuentas(data, ruta):
 
     primera = 8
     ultima = primera + n - 1
+    ajuste = data.get("ajuste", 0)
     sub = ultima + 1            # SUB TOTAL
     sal = sub + 1               # Salario 12 meses
-    saldo_int = sub + 2         # Saldo intereses - dividendos
-    caja = sub + 3              # Total libro auxiliar al corte
-    divid = sub + 4             # Dividendos del periodo
-    sdo = sub + 5               # Saldo libro auxiliar después de repartir
+    ajr = sub + 2 if ajuste else None   # Ajuste de cierre (solo si existe)
+    d = 1 if ajuste else 0
+    saldo_int = sub + 2 + d     # Saldo intereses - dividendos
+    caja = sub + 3 + d          # Total libro auxiliar al corte
+    divid = sub + 4 + d         # Dividendos del periodo
+    sdo = sub + 5 + d           # Saldo libro auxiliar después de repartir
+    a_ajuste = f"+D{ajr}" if ajuste else ""
 
     for col, ancho in zip("ABCDEF", (6, 40, 18, 16, 18, 18)):
         ws.column_dimensions[col].width = ancho
@@ -105,7 +109,7 @@ def generar_estado_de_cuentas(data, ruta):
     ws["B5"].font = _fuente(negrita=True)
     ws["B5"].alignment = Alignment(horizontal="left")
     ws.merge_cells("C5:D5")
-    ws["C5"] = f"=IF(C{sub}=0,0,(D{sub}-D{sal})/C{sub})"
+    ws["C5"] = f"=IF(C{sub}=0,0,(D{sub}-D{sal}{a_ajuste})/C{sub})"
     ws["C5"].number_format = _FACTOR
     ws["C5"].font = _fuente(negrita=True)
     ws["C5"].alignment = Alignment(horizontal="center")
@@ -147,8 +151,11 @@ def generar_estado_de_cuentas(data, ruta):
         ws[f"{col}{sub}"] = f"=SUM({col}{primera}:{col}{ultima})" if n else 0
     ws[f"B{sal}"] = "Salario  12 Meses"
     ws[f"D{sal}"] = data["salario"]
+    if ajuste:
+        ws[f"B{ajr}"] = "Ajuste de cierre (ver hoja Notas)"
+        ws[f"D{ajr}"] = ajuste
     ws[f"B{saldo_int}"] = f"Saldo intereses - dividendos- periodo {anio}"
-    ws[f"D{saldo_int}"] = f"=D{sub}-D{sal}"
+    ws[f"D{saldo_int}"] = f"=D{sub}-D{sal}{a_ajuste}"
     ws[f"B{caja}"] = f"Total Libro Aux {_fecha_corta(corte)}"
     ws[f"C{caja}"] = data["caja"]
     ws[f"B{divid}"] = f"Dividendos periodo {_anio_con_punto(anio)}"
@@ -167,19 +174,27 @@ def generar_estado_de_cuentas(data, ruta):
     ws[f"F{sub}"].number_format = _NUM_CONTABLE
     # Las dos etiquetas largas ocupan B:C, como en la hoja original.
     ws.merge_cells(f"B{sal}:C{sal}")
+    if ajuste:
+        ws.merge_cells(f"B{ajr}:C{ajr}")
     ws.merge_cells(f"B{saldo_int}:C{saldo_int}")
 
-    # --- Avisos ----------------------------------------------------------
-    avisos = data.get("advertencias") or []
-    if avisos:
+    # --- Avisos y notas --------------------------------------------------
+    avisos = list(data.get("advertencias") or [])
+    notas_texto = list(avisos)
+    if ajuste:
+        nota = data.get("ajuste_nota") or "Sin nota."
+        notas_texto.append(f"Ajuste de cierre de {ajuste:,}: {nota}".replace(",", "."))
+    if notas_texto:
         fila = sdo + 2
-        ws[f"B{fila}"] = "Ver la hoja «Notas»: hay cifras que no se pudieron reconstruir con certeza."
+        ws[f"B{fila}"] = (
+            "Ver la hoja «Notas»: hay cifras que no se pudieron reconstruir con certeza."
+            if avisos else "Ver la hoja «Notas»: el reparto incluye un ajuste de cierre.")
         ws[f"B{fila}"].font = _fuente(negrita=True, color="C00000")
         notas = wb.create_sheet("Notas")
         notas.column_dimensions["A"].width = 120
         notas["A1"] = "Notas sobre este estado de cuentas"
         notas["A1"].font = _fuente(negrita=True)
-        for i, texto in enumerate(avisos, start=3):
+        for i, texto in enumerate(notas_texto, start=3):
             notas[f"A{i}"] = texto
             notas[f"A{i}"].font = _fuente()
             notas[f"A{i}"].alignment = Alignment(wrap_text=True, vertical="top")
@@ -192,7 +207,7 @@ def generar_estado_de_cuentas(data, ruta):
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.print_title_rows = "7:7"
-    ws.print_area = f"A1:F{sdo + (2 if avisos else 0)}"
+    ws.print_area = f"A1:F{sdo + (2 if notas_texto else 0)}"
 
     carpeta = os.path.dirname(ruta)
     if carpeta:
