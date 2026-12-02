@@ -159,7 +159,20 @@ class UtilidadesDialog(QDialog):
         lay.addWidget(self._periodo(data))
 
         lay.addWidget(self._cuadro_calculo(
-            data["anio"], intereses, salarios, a_repartir, total_aportes, factor))
+            data["anio"], intereses, salarios, a_repartir, total_aportes, factor,
+            data.get("pagos_salario")))
+
+        if data["cerrado"] and data.get("pagos_salario") != 12:
+            aviso = QLabel(
+                f"⚠ Se encontraron <b>{data.get('pagos_salario')} pagos de salario</b> en el "
+                f"libro auxiliar dentro de este año; lo normal son 12 (uno por mes). "
+                f"Conviene revisar que no falte ni sobre ninguno."
+            )
+            aviso.setWordWrap(True)
+            aviso.setStyleSheet(
+                "font-size:14px;color:#92400e;background:#fef3c7;"
+                "border:1px solid #f59e0b;border-radius:6px;padding:6px 10px;")
+            lay.addWidget(aviso)
 
         regla = QLabel(
             "<b>Utilidad de cada socio</b> = su saldo de aportes × el factor"
@@ -169,8 +182,7 @@ class UtilidadesDialog(QDialog):
 
         lay.addWidget(self._tabla(data["detalle"]), 1)
 
-        lay.addWidget(self._pie(a_repartir, repartido, diferencia,
-                                len(data["detalle"]), total_aportes))
+        lay.addWidget(self._pie(a_repartir, repartido, diferencia, len(data["detalle"])))
 
     def _periodo(self, data):
         def fecha(iso):
@@ -191,7 +203,8 @@ class UtilidadesDialog(QDialog):
         return lbl
 
     # ------------------------------------------------------------------ partes
-    def _cuadro_calculo(self, anio, intereses, salarios, a_repartir, total_aportes, factor):
+    def _cuadro_calculo(self, anio, intereses, salarios, a_repartir, total_aportes, factor,
+                        pagos_salario=None):
         """Cálculo del factor, un paso por renglón."""
         marco = QFrame()
         marco.setStyleSheet(
@@ -204,9 +217,10 @@ class UtilidadesDialog(QDialog):
         grilla.setVerticalSpacing(6)
         grilla.setColumnStretch(1, 1)
 
+        texto_pagos = f" ({pagos_salario} pagos)" if pagos_salario is not None else ""
         pasos = [
             ("1.", f"Intereses cobrados en el año {anio}", _dinero(intereses), False),
-            ("2.", "Menos: salarios pagados", f"− {_dinero(salarios)}", False),
+            ("2.", f"Menos: salarios pagados{texto_pagos}", f"− {_dinero(salarios)}", False),
             ("3.", "Utilidad a repartir  (1 − 2)", _dinero(a_repartir), True),
             ("4.", "Total de aportes de todos los socios", _dinero(total_aportes), False),
             ("5.", "Factor  (3 ÷ 4)", _decimal(factor, 5), True),
@@ -271,7 +285,7 @@ class UtilidadesDialog(QDialog):
         table.sortByColumn(0, Qt.AscendingOrder)
         return table
 
-    def _pie(self, a_repartir, repartido, diferencia, n_socios, total_aportes):
+    def _pie(self, a_repartir, repartido, diferencia, n_socios):
         pie = QLabel()
         pie.setWordWrap(True)
         pie.setStyleSheet("font-size:15px;color:#111827;")
@@ -280,16 +294,11 @@ class UtilidadesDialog(QDialog):
             f"Utilidad a repartir (paso 3): {_dinero(a_repartir)}"
         )
         if diferencia:
-            # Dos redondeos explican una diferencia: el factor se redondea a 5
-            # decimales (error máximo 0,000005 × total de aportes) y cada
-            # utilidad a pesos enteros (medio peso por socio). Más que eso no
-            # es redondeo, hay que revisar.
-            tolerancia = total_aportes * 0.000005 + n_socios * 0.5 + 1
-            if abs(diferencia) <= tolerancia:
-                texto += (
-                    f"<br>Diferencia por redondeo (del factor y de los pesos): "
-                    f"{_dinero(diferencia)}"
-                )
+            # El factor es exacto: solo el redondeo de cada utilidad a pesos
+            # enteros (máximo medio peso por socio) puede explicar una
+            # diferencia. Más que eso no es redondeo, hay que revisar.
+            if abs(diferencia) <= n_socios * 0.5 + 1:
+                texto += f"<br>Diferencia por redondeo a pesos enteros: {_dinero(diferencia)}"
             else:
                 texto += (
                     f"<br><span style='color:#b91c1c;'>Diferencia: {_dinero(diferencia)} "

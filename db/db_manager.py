@@ -399,6 +399,22 @@ class DBManager:
             for r in cur.fetchall()
         ]
 
+    def _salarios_del_anio(self, cur, inicio, corte):
+        """(total, cantidad de pagos) de salario del libro auxiliar entre `inicio` y `corte`.
+
+        Se suman los renglones 'Pago Salario' dentro del año (con la fecha
+        local, la del auxiliar), y no el contador acumulado `total_salarios`,
+        que arrastra todos los años. El salario se paga una vez al mes, así
+        que en un año completo deben ser 12 pagos.
+        """
+        cur.execute("""
+            SELECT COALESCE(-SUM(monto), 0) AS total, COUNT(*) AS pagos
+            FROM auxiliar
+            WHERE tipo = 'Pago Salario' AND fecha BETWEEN %s AND %s
+        """, (inicio, corte))
+        r = cur.fetchone()
+        return int(r["total"] or 0), int(r["pagos"] or 0)
+
     def calcular_utilidades(self, anio=None):
         """Utilidades por socio de un año fiscal (por defecto, el que está en curso).
 
@@ -406,9 +422,13 @@ class DBManager:
                       de socios
             utilidad_socio = saldo de aportes del socio * factor
 
-        El factor se redondea a 5 decimales (así lo pidió el usuario); la
-        utilidad de cada socio se redondea a pesos enteros, igual que el resto
-        de cifras de dinero de la app.
+        El factor se usa **exacto** (sin redondear), igual que la hoja de Excel
+        de la cooperativa; la pantalla lo muestra con 5 decimales. La utilidad
+        de cada socio se redondea a pesos enteros, como el resto de cifras de
+        dinero de la app.
+
+        Los salarios son los pagos 'Pago Salario' del libro auxiliar dentro del
+        año (`_salarios_del_anio`), no el contador acumulado.
 
         Para que el resultado de un año fiscal ya cerrado no cambie con lo que
         se haga después (aportes, retiros o salarios de diciembre en adelante),
@@ -424,26 +444,20 @@ class DBManager:
         cerrado = date.today().strftime("%Y-%m-%d") > fin
         cur = self.conn.cursor()
 
-        cur.execute(f"""
-            SELECT
-              (SELECT value FROM config WHERE key = 'total_salarios') AS salarios,
-              (SELECT COALESCE(SUM(dr.monto),0) FROM detalle_recibo dr
-                 JOIN recibos r ON r.id = dr.recibo_id
-                 WHERE dr.tipo_operacion = 'salario'
-                   AND {self._FECHA_RECIBO_SQL} > %s) AS salarios_posteriores,
-              (SELECT COALESCE(SUM(interes_mes),0) FROM liquidaciones
-                 WHERE fecha_pago BETWEEN %s AND %s) AS intereses
-        """, (fin, inicio, fin))
-        row = cur.fetchone()
-        salarios = int(row["salarios"] or 0) - int(row["salarios_posteriores"] or 0)
-        intereses = int(row["intereses"] or 0)
+        cur.execute("""
+            SELECT COALESCE(SUM(interes_mes),0) AS intereses FROM liquidaciones
+            WHERE fecha_pago BETWEEN %s AND %s
+        """, (inicio, fin))
+        intereses = int(cur.fetchone()["intereses"] or 0)
+        salarios, pagos_salario = self._salarios_del_anio(
+            cur, inicio, fin if cerrado else date.today().strftime("%Y-%m-%d"))
 
         socios = self._saldos_al_cierre(cur, fin)
         for s in socios:
             s["socio"] = f"{s['nombres']} {s['apellidos']}"
 
         total_aportes = sum(s["saldo"] for s in socios)
-        factor = round((intereses - salarios) / total_aportes, 5) if total_aportes else 0.0
+        factor = (intereses - salarios) / total_aportes if total_aportes else 0.0
 
         # En un año cerrado solo se listan los socios con saldo a esa fecha; en
         # el año en curso, como siempre, los activos.
@@ -464,6 +478,7 @@ class DBManager:
             "cerrado": cerrado,
             "intereses": intereses,
             "salarios": salarios,
+            "pagos_salario": pagos_salario,
             "total_aportes": total_aportes,
             "factor": factor,
             "detalle": detalle,
@@ -483,8 +498,8 @@ class DBManager:
           criterio que el tablero ("Cartera por cobrar"): en la primera cuota
           sin pagar a esa fecha, `saldo_capital + valor_cuota`. Un crédito con
           varios socios se reparte en partes iguales.
-        - `salario`: pagos de salario del libro auxiliar dentro del año (no el
-          contador acumulado `total_salarios`, que arrastra todos los años).
+        - `salario`: pagos de salario del libro auxiliar dentro del año
+          (`_salarios_del_anio`); se espera que sean 12, si no se avisa.
         - `caja`: hoy, `saldo_en_caja`; en un año cerrado, el saldo del último
           renglón del libro auxiliar con fecha hasta el cierre (los renglones se
           guardan en orden cronológico, el saldo es corrido).
@@ -567,11 +582,12 @@ class DBManager:
         for f in filas:
             del f["_orden"]
 
-        cur.execute("""
-            SELECT COALESCE(-SUM(monto), 0) AS t FROM auxiliar
-            WHERE tipo = 'Pago Salario' AND fecha BETWEEN %s AND %s
-        """, (inicio, corte))
-        salario = int(cur.fetchone()["t"] or 0)
+        salario, pagos_salario = self._salarios_del_anio(cur, inicio, corte)
+        if cerrado and pagos_salario != 12:
+            advertencias.append(
+                f"Se encontraron {pagos_salario} pagos de salario en el libro auxiliar "
+                f"dentro del año; lo normal son 12 (uno por mes). Revisa que no falte "
+                f"ni sobre ninguno.")
 
         if cerrado:
             cur.execute(
@@ -613,6 +629,7 @@ class DBManager:
             "corte": corte,
             "socios": filas,
             "salario": salario,
+            "pagos_salario": pagos_salario,
             "caja": caja,
             "advertencias": advertencias,
         }
