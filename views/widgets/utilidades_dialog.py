@@ -5,7 +5,11 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+
 from config import format_miles_colombian_int
+from utils.message_boxes import show_error, show_success
 
 
 class _NumericItem(QTableWidgetItem):
@@ -45,9 +49,10 @@ class UtilidadesDialog(QDialog):
     selector y `anio_inicial` el que se muestra al abrir.
     """
 
-    def __init__(self, calcular, anios, anio_inicial, parent=None):
+    def __init__(self, calcular, anios, anio_inicial, generar_excel=None, parent=None):
         super().__init__(parent)
         self._calcular = calcular
+        self._generar_excel = generar_excel
         self.setWindowTitle("Utilidades de socios")
         self.setModal(True)
         self.setMinimumSize(760, 720)
@@ -78,6 +83,19 @@ class UtilidadesDialog(QDialog):
         self._layout.addWidget(self._cuerpo, 1)
 
         botones = QHBoxLayout()
+        if generar_excel is not None:
+            btn_excel = QPushButton("📥  Descargar Estado de cuentas (Excel)")
+            btn_excel.setCursor(Qt.PointingHandCursor)
+            btn_excel.setMinimumHeight(40)
+            btn_excel.setStyleSheet(
+                "QPushButton{background:#1a365d;color:white;font-size:15px;"
+                "font-weight:bold;border-radius:8px;padding:6px 18px;}"
+                "QPushButton:hover{background:#2a4a80;}")
+            btn_excel.setToolTip(
+                "Genera el Excel del estado de cuentas del año elegido, con las "
+                "mismas cifras de esta pantalla.")
+            btn_excel.clicked.connect(self._descargar_excel)
+            botones.addWidget(btn_excel)
         botones.addStretch()
         btn_cerrar = QPushButton("Cerrar")
         btn_cerrar.setCursor(Qt.PointingHandCursor)
@@ -88,6 +106,25 @@ class UtilidadesDialog(QDialog):
 
         self.selector.currentIndexChanged.connect(self._al_cambiar_anio)
         self._mostrar(self.selector.currentData())
+
+    def _descargar_excel(self):
+        """Pide dónde guardar el Excel del año elegido, lo genera y lo abre."""
+        anio = self.selector.currentData()
+        try:
+            ruta = self._generar_excel(anio)
+        except PermissionError:
+            show_error(self, "Estado de cuentas",
+                       "No se pudo guardar el archivo. Si ya lo tienes abierto en "
+                       "Excel, ciérralo e inténtalo de nuevo.")
+            return
+        except Exception as e:
+            print(f"❌ Error generando el estado de cuentas {anio}: {e}")
+            show_error(self, "Estado de cuentas",
+                       "No se pudo generar el Excel del estado de cuentas.")
+            return
+        if ruta:  # None = canceló el cuadro de guardar
+            show_success(self, "Estado de cuentas", f"Se guardó el archivo:\n{ruta}")
+            QDesktopServices.openUrl(QUrl.fromLocalFile(ruta))
 
     def _al_cambiar_anio(self, _indice):
         self._mostrar(self.selector.currentData())

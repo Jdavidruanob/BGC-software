@@ -360,6 +360,45 @@ class DBManager:
             "intereses_total": intereses_total,
         }
 
+    # Fecha LOCAL (Colombia) de un recibo. `recibos.fecha` se guarda con
+    # CURRENT_TIMESTAMP del servidor, que está en UTC: un recibo hecho el 30
+    # de noviembre después de las 7 pm quedaría como 1 de diciembre. La fecha
+    # que ve el operador es la del libro auxiliar (`auxiliar.fecha`, texto
+    # 'YYYY-MM-DD'), así que se prefiere esa; la del recibo solo es respaldo si
+    # el recibo no tiene renglón en el auxiliar. Se usa dentro de consultas
+    # que tienen `recibos r`.
+    _FECHA_RECIBO_SQL = (
+        "COALESCE((SELECT MIN(a.fecha) FROM auxiliar a WHERE a.recibo = r.id), "
+        "to_char(r.fecha, 'YYYY-MM-DD'))"
+    )
+
+    def _saldos_al_cierre(self, cur, fin):
+        """Saldo de aportes de cada socio a la fecha `fin` ('YYYY-MM-DD').
+
+        = saldo actual menos el efecto neto de lo ocurrido después (aportes
+        suman, retiros y devoluciones restan; quedan en `detalle_recibo` con la
+        fecha de su recibo). Si `fin` es hoy o futuro no hay nada posterior y
+        da el saldo actual.
+        """
+        cur.execute(f"""
+            SELECT s.id, s.nombres, s.apellidos, COALESCE(s.activo,1) AS activo,
+                   COALESCE(s.saldo,0) - COALESCE((
+                     SELECT SUM(CASE dr.tipo_operacion
+                                  WHEN 'aporte' THEN dr.monto
+                                  WHEN 'retiro' THEN -dr.monto
+                                  WHEN 'devolucion_total' THEN -dr.monto
+                                  ELSE 0 END)
+                     FROM detalle_recibo dr JOIN recibos r ON r.id = dr.recibo_id
+                     WHERE dr.socio_id = s.id AND {self._FECHA_RECIBO_SQL} > %s
+                   ), 0) AS saldo
+            FROM socios s ORDER BY s.nombres
+        """, (fin,))
+        return [
+            {"id": r["id"], "nombres": r["nombres"], "apellidos": r["apellidos"],
+             "saldo": int(r["saldo"] or 0), "activo": int(r["activo"])}
+            for r in cur.fetchall()
+        ]
+
     def calcular_utilidades(self, anio=None):
         """Utilidades por socio de un año fiscal (por defecto, el que está en curso).
 
@@ -374,22 +413,12 @@ class DBManager:
         Para que el resultado de un año fiscal ya cerrado no cambie con lo que
         se haga después (aportes, retiros o salarios de diciembre en adelante),
         los saldos y los salarios se toman **a la fecha de cierre** (30 de
-        noviembre): a lo actual se le deshacen los movimientos posteriores, que
-        quedan en `detalle_recibo` con la fecha de su recibo. En el año en curso
-        no hay movimientos posteriores al cierre, así que da lo mismo que antes.
+        noviembre): a lo actual se le deshacen los movimientos posteriores. En
+        el año en curso no hay movimientos posteriores al cierre, así que da lo
+        mismo que antes.
         """
         from config import fiscal_year_bounds, fiscal_year_actual
         from datetime import date
-        # Fecha LOCAL (Colombia) de un recibo. `recibos.fecha` se guarda con
-        # CURRENT_TIMESTAMP del servidor, que está en UTC: un recibo hecho el 30
-        # de noviembre después de las 7 pm quedaría como 1 de diciembre. La
-        # fecha que ve el operador es la del libro auxiliar (`auxiliar.fecha`,
-        # texto 'YYYY-MM-DD'), así que se prefiere esa; la del recibo solo es
-        # respaldo si el recibo no tiene renglón en el auxiliar.
-        fecha_recibo = (
-            "COALESCE((SELECT MIN(a.fecha) FROM auxiliar a WHERE a.recibo = r.id), "
-            "to_char(r.fecha, 'YYYY-MM-DD'))"
-        )
         anio = str(anio or fiscal_year_actual())
         inicio, fin = fiscal_year_bounds(anio)
         cerrado = date.today().strftime("%Y-%m-%d") > fin
@@ -400,8 +429,8 @@ class DBManager:
               (SELECT value FROM config WHERE key = 'total_salarios') AS salarios,
               (SELECT COALESCE(SUM(dr.monto),0) FROM detalle_recibo dr
                  JOIN recibos r ON r.id = dr.recibo_id
-                 WHERE dr.tipo_operacion = 'salario' AND {fecha_recibo} > %s)
-                 AS salarios_posteriores,
+                 WHERE dr.tipo_operacion = 'salario'
+                   AND {self._FECHA_RECIBO_SQL} > %s) AS salarios_posteriores,
               (SELECT COALESCE(SUM(interes_mes),0) FROM liquidaciones
                  WHERE fecha_pago BETWEEN %s AND %s) AS intereses
         """, (fin, inicio, fin))
@@ -409,27 +438,9 @@ class DBManager:
         salarios = int(row["salarios"] or 0) - int(row["salarios_posteriores"] or 0)
         intereses = int(row["intereses"] or 0)
 
-        # Saldo de cada socio a la fecha de cierre = saldo actual menos el
-        # efecto neto de lo ocurrido después (aportes suman, retiros y
-        # devoluciones restan).
-        cur.execute(f"""
-            SELECT s.nombres, s.apellidos, COALESCE(s.activo,1) AS activo,
-                   COALESCE(s.saldo,0) - COALESCE((
-                     SELECT SUM(CASE dr.tipo_operacion
-                                  WHEN 'aporte' THEN dr.monto
-                                  WHEN 'retiro' THEN -dr.monto
-                                  WHEN 'devolucion_total' THEN -dr.monto
-                                  ELSE 0 END)
-                     FROM detalle_recibo dr JOIN recibos r ON r.id = dr.recibo_id
-                     WHERE dr.socio_id = s.id AND {fecha_recibo} > %s
-                   ), 0) AS saldo
-            FROM socios s ORDER BY s.nombres
-        """, (fin,))
-        socios = [
-            {"socio": f"{r['nombres']} {r['apellidos']}", "saldo": int(r["saldo"] or 0),
-             "activo": int(r["activo"])}
-            for r in cur.fetchall()
-        ]
+        socios = self._saldos_al_cierre(cur, fin)
+        for s in socios:
+            s["socio"] = f"{s['nombres']} {s['apellidos']}"
 
         total_aportes = sum(s["saldo"] for s in socios)
         factor = round((intereses - salarios) / total_aportes, 5) if total_aportes else 0.0
@@ -456,6 +467,154 @@ class DBManager:
             "total_aportes": total_aportes,
             "factor": factor,
             "detalle": detalle,
+        }
+
+    def estado_de_cuentas(self, anio=None):
+        """Datos del «Estado de cuentas» de un año fiscal, uno por socio.
+
+        Es la hoja que la cooperativa arma a mano cada 30 de noviembre:
+        aportes, intereses pagados en el año, saldo de crédito y, al pie, el
+        salario del año y la caja. Todo se toma **a la fecha de cierre** (para
+        un año ya cerrado) con las mismas reglas que `calcular_utilidades`.
+
+        - `aportes`: saldo de aportes a la fecha de cierre (`_saldos_al_cierre`).
+        - `intereses`: intereses pagados DENTRO del año (por `fecha_pago`).
+        - `saldo_credito`: capital que se debía a la fecha de cierre. Mismo
+          criterio que el tablero ("Cartera por cobrar"): en la primera cuota
+          sin pagar a esa fecha, `saldo_capital + valor_cuota`. Un crédito con
+          varios socios se reparte en partes iguales.
+        - `salario`: pagos de salario del libro auxiliar dentro del año (no el
+          contador acumulado `total_salarios`, que arrastra todos los años).
+        - `caja`: hoy, `saldo_en_caja`; en un año cerrado, el saldo del último
+          renglón del libro auxiliar con fecha hasta el cierre (los renglones se
+          guardan en orden cronológico, el saldo es corrido).
+
+        Lo que no se puede reconstruir con certeza va en `advertencias` para
+        que el Excel lo diga, en vez de dar una cifra que parece exacta.
+        """
+        import unicodedata
+        from config import fiscal_year_bounds, fiscal_year_actual
+        from datetime import date
+        anio = str(anio or fiscal_year_actual())
+        inicio, fin = fiscal_year_bounds(anio)
+        hoy = date.today().strftime("%Y-%m-%d")
+        cerrado = hoy > fin
+        corte = fin if cerrado else hoy
+        cur = self.conn.cursor()
+        advertencias = []
+
+        saldos = {s["id"]: s for s in self._saldos_al_cierre(cur, fin)}
+
+        cur.execute("""
+            WITH socios_por_letra AS (
+                SELECT credito_letra, COUNT(*) AS n
+                FROM socio_credito GROUP BY credito_letra
+            ),
+            prox AS (
+                SELECT l.credito_letra, MIN(l.nro_cuota) AS nro
+                FROM liquidaciones l JOIN creditos c ON c.letra = l.credito_letra
+                WHERE (l.fecha_pago IS NULL OR l.fecha_pago > %s)
+                  AND substr(c.fecha_inicio, 1, 10) <= %s
+                GROUP BY l.credito_letra
+            ),
+            deuda_por_socio AS (
+                SELECT sc.socio_id,
+                       SUM((l.saldo_capital + l.valor_cuota)::numeric / spl.n) AS deuda
+                FROM prox p
+                JOIN liquidaciones l
+                  ON l.credito_letra = p.credito_letra AND l.nro_cuota = p.nro
+                JOIN socio_credito sc ON sc.credito_letra = l.credito_letra
+                JOIN socios_por_letra spl ON spl.credito_letra = l.credito_letra
+                GROUP BY sc.socio_id
+            ),
+            intereses_por_socio AS (
+                SELECT sc.socio_id, SUM(l.interes_mes::numeric / spl.n) AS intereses
+                FROM liquidaciones l
+                JOIN socio_credito sc ON sc.credito_letra = l.credito_letra
+                JOIN socios_por_letra spl ON spl.credito_letra = l.credito_letra
+                WHERE l.fecha_pago BETWEEN %s AND %s
+                GROUP BY sc.socio_id
+            )
+            SELECT s.id,
+                   COALESCE(ROUND(d.deuda), 0)::bigint     AS saldo_credito,
+                   COALESCE(ROUND(i.intereses), 0)::bigint AS intereses
+            FROM socios s
+            LEFT JOIN deuda_por_socio d     ON d.socio_id = s.id
+            LEFT JOIN intereses_por_socio i ON i.socio_id = s.id
+        """, (fin, fin, inicio, fin))
+        extra = {r["id"]: r for r in cur.fetchall()}
+
+        def sin_tildes(t):
+            return unicodedata.normalize("NFD", t).encode("ascii", "ignore").decode().lower()
+
+        filas = []
+        for sid, s in saldos.items():
+            e = extra.get(sid, {})
+            aportes = s["saldo"]
+            intereses = int(e.get("intereses", 0) or 0)
+            credito = int(e.get("saldo_credito", 0) or 0)
+            if aportes == 0 and intereses == 0 and credito == 0:
+                continue  # sin movimiento ni saldo en ese año: no aparece
+            filas.append({
+                "id": sid,
+                "nombre": f"{s['apellidos']} {s['nombres']}".strip().upper(),
+                "aportes": aportes,
+                "intereses": intereses,
+                "saldo_credito": credito,
+                "_orden": (sin_tildes(s["apellidos"]), sin_tildes(s["nombres"])),
+            })
+        filas.sort(key=lambda f: f["_orden"])
+        for f in filas:
+            del f["_orden"]
+
+        cur.execute("""
+            SELECT COALESCE(-SUM(monto), 0) AS t FROM auxiliar
+            WHERE tipo = 'Pago Salario' AND fecha BETWEEN %s AND %s
+        """, (inicio, corte))
+        salario = int(cur.fetchone()["t"] or 0)
+
+        if cerrado:
+            cur.execute(
+                "SELECT saldo FROM auxiliar WHERE fecha <= %s ORDER BY id DESC LIMIT 1",
+                (fin,))
+            r = cur.fetchone()
+            if r is None:
+                caja = 0
+                advertencias.append(
+                    "No hay renglones en el libro auxiliar hasta la fecha de cierre; "
+                    "la caja al cierre aparece en 0.")
+            else:
+                caja = int(r["saldo"])
+
+            # Un abono a capital hecho después del cierre reescribe las cuotas
+            # futuras del crédito: su saldo al cierre ya no se puede
+            # reconstruir exacto desde las cuotas actuales.
+            cur.execute("""
+                SELECT DISTINCT id_credito FROM auxiliar
+                WHERE tipo = 'Abono Capital' AND fecha > %s AND id_credito IS NOT NULL
+                ORDER BY id_credito
+            """, (fin,))
+            letras = [r["id_credito"] for r in cur.fetchall()]
+            if letras:
+                advertencias.append(
+                    "Estos créditos recibieron abonos a capital después del cierre, "
+                    "así que su saldo al cierre puede no ser exacto: "
+                    + ", ".join(f"L{l}" for l in letras) + ".")
+        else:
+            cur.execute("SELECT value FROM config WHERE key = 'saldo_en_caja'")
+            r = cur.fetchone()
+            caja = int(r["value"] or 0) if r else 0
+
+        return {
+            "anio": anio,
+            "inicio": inicio,
+            "fin": fin,
+            "cerrado": cerrado,
+            "corte": corte,
+            "socios": filas,
+            "salario": salario,
+            "caja": caja,
+            "advertencias": advertencias,
         }
 
     def add_multiple_historical_credits(self, credits_list):
