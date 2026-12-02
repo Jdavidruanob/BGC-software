@@ -227,7 +227,7 @@ class DBManager:
               (SELECT value FROM config WHERE key = 'saldo_en_caja') AS saldo_caja,
               (SELECT value FROM config WHERE key = 'total_admin')   AS papeleria,
               (SELECT value FROM config WHERE key = 'total_salarios') AS total_salarios,
-              (SELECT COALESCE(SUM(abono_mora),0) FROM detalle_recibo) AS mora_acumulada,
+              (SELECT value FROM config WHERE key = 'total_mora')     AS mora_acumulada,
               (SELECT COALESCE(SUM(saldo),0) FROM socios) AS aportes_socios,
               (SELECT COUNT(*) FROM socios) AS socios_activos,
               (SELECT COUNT(DISTINCT credito_letra) FROM liquidaciones WHERE fecha_pago IS NULL) AS creditos_vigentes,
@@ -250,6 +250,9 @@ class DBManager:
         saldo_caja = _i(m["saldo_caja"])
         papeleria = _i(m["papeleria"])
         total_salarios = _i(m["total_salarios"])
+        # La mora sale del contador `total_mora` (el mismo que muestra Inicio), no de
+        # sumar los recibos: el contador incluye saldos de apertura y ajustes de
+        # "Editar Admin" que no tienen recibo, y las dos pantallas deben coincidir.
         mora_acumulada = _i(m["mora_acumulada"])
         aportes_socios = _i(m["aportes_socios"])
         socios_activos = _i(m["socios_activos"])
