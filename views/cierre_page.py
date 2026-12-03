@@ -58,14 +58,37 @@ def _titulo(texto, sub=None):
     return box
 
 
-def _tabla(columnas, estirar=0):
+_ESTILO_TABLA = (
+    "QTableWidget{background:white;alternate-background-color:#F1F5F9;border:1px solid #E5E7EB;"
+    "border-radius:8px;font-size:14px;color:#111827;}"
+    "QTableWidget::item{padding:4px 12px;}"
+    "QTableWidget::item:selected{background:#DBEAFE;color:#111827;}"
+    "QHeaderView::section{background:#1a365d;color:white;font-weight:bold;font-size:14px;"
+    "padding:6px 12px;border:none;border-right:1px solid #2a4a7d;}")
+
+
+def _tabla(columnas, estirar=0, derecha=()):
+    """Tabla de solo lectura legible: filas altas y a rayas, la columna `estirar` ocupa el
+    espacio sobrante y el resto se ajusta a su contenido (los montos no se cortan)."""
     t = QTableWidget(0, len(columnas))
     t.setHorizontalHeaderLabels(columnas)
-    t.horizontalHeader().setSectionResizeMode(estirar, QHeaderView.Stretch)
+    cab = t.horizontalHeader()
+    cab.setFixedHeight(40)
+    cab.setMinimumSectionSize(120)
+    cab.setHighlightSections(False)
+    for i in range(len(columnas)):
+        cab.setSectionResizeMode(i, QHeaderView.Stretch if i == estirar else QHeaderView.ResizeToContents)
+        t.horizontalHeaderItem(i).setTextAlignment(
+            (Qt.AlignRight if i in derecha else Qt.AlignLeft) | Qt.AlignVCenter)
+    t.verticalHeader().setVisible(False)
+    t.verticalHeader().setDefaultSectionSize(36)
+    t.setAlternatingRowColors(True)
+    t.setShowGrid(False)
+    t.setFocusPolicy(Qt.NoFocus)
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
     t.setSelectionBehavior(QAbstractItemView.SelectRows)
     t.setSelectionMode(QAbstractItemView.SingleSelection)
-    t.verticalHeader().setVisible(False)
+    t.setStyleSheet(_ESTILO_TABLA)
     return t
 
 
@@ -250,7 +273,7 @@ class CierrePage(QWidget):
         sub = QLabel("Gastos del año")
         sub.setStyleSheet("font-size:16px;font-weight:bold;margin-top:6px;")
         lay.addWidget(sub)
-        self.tabla_gastos = _tabla(["Fecha", "Motivo", "Valor"], estirar=1)
+        self.tabla_gastos = _tabla(["Fecha", "Motivo", "Valor"], estirar=1, derecha=(2,))
         lay.addWidget(self.tabla_gastos, 1)
         form = QHBoxLayout()
         self.f_fecha = QDateEdit(QDate.currentDate())
@@ -369,11 +392,33 @@ class CierrePage(QWidget):
         self.lbl_factor = QLabel()
         self.lbl_factor.setStyleSheet("font-size:15px;font-weight:bold;color:#1a365d;")
         lay.addWidget(self.lbl_factor)
-        self.tabla_estado = _tabla(["Socio", "Aportes", "Int. pagados", "S/Crédito", "Utilidad"])
+        tarjetas = QHBoxLayout()
+        tarjetas.setSpacing(10)
+        self.tarj = {}
+        for clave, texto in (("aportes", "Total aportes"), ("intereses", "Intereses pagados"),
+                             ("credito", "Saldo de créditos"), ("utilidad", "Suma de utilidades por socio")):
+            marco = QFrame()
+            marco.setStyleSheet("QFrame{background:white;border:1px solid #E5E7EB;border-radius:10px;}"
+                                "QLabel{border:none;background:transparent;}")
+            v = QVBoxLayout(marco)
+            v.setContentsMargins(14, 8, 14, 8)
+            v.setSpacing(0)
+            et = QLabel(texto)
+            et.setStyleSheet("font-size:12px;color:#6B7280;")
+            val = QLabel()
+            val.setStyleSheet(f"font-size:18px;font-weight:bold;color:{VERDE if clave == 'utilidad' else '#111827'};")
+            v.addWidget(et)
+            v.addWidget(val)
+            tarjetas.addWidget(marco, 1)
+            self.tarj[clave] = val
+        lay.addLayout(tarjetas)
+        self.tabla_estado = _tabla(["Socio", "Aportes", "Int. pagados", "Saldo crédito", "Utilidad"],
+                                   derecha=(1, 2, 3, 4))
         lay.addWidget(self.tabla_estado, 1)
         self.lbl_pie = QLabel()
         self.lbl_pie.setWordWrap(True)
-        self.lbl_pie.setStyleSheet("font-size:13px;color:#374151;")
+        self.lbl_pie.setStyleSheet("font-size:14px;color:#374151;")
+        self.lbl_pie.setTextFormat(Qt.RichText)
         lay.addWidget(self.lbl_pie)
 
     def _pintar_estado(self):
@@ -391,19 +436,17 @@ class CierrePage(QWidget):
                 tot[i] += v
             r = t.rowCount()
             t.insertRow(r)
-            _celda(t, r, 0, s["nombre"])
+            _celda(t, r, 0, s["nombre"].title())
             for i, v in enumerate(vals):
-                _celda(t, r, i + 1, _d(v) if v else "", derecha=True)
-        r = t.rowCount()
-        t.insertRow(r)
-        _celda(t, r, 0, "SUB TOTAL", negrita=True)
-        for i, v in enumerate(tot):
-            _celda(t, r, i + 1, _d(v), derecha=True, negrita=True)
+                _celda(t, r, i + 1, _d(v) if v else "–", derecha=True, negrita=(i == 3 and v > 0))
+        for clave, v in zip(("aportes", "intereses", "credito", "utilidad"), tot):
+            self.tarj[clave].setText(_d(v))
         a_repartir = u["intereses"] - u["salarios"] + u["ajuste"]
         self.lbl_pie.setText(
-            f"Salario 12 meses: {_d(u['salarios'])}   ·   Total libro auxiliar al corte: {_d(e['caja'])}   "
-            f"·   Saldo libro auxiliar después de repartir: {_d(e['caja'] - a_repartir)}"
-            + ("".join(f"\n⚠ {a}" for a in e.get("advertencias") or [])))
+            f"Salario 12 meses: <b>{_d(u['salarios'])}</b><br>"
+            f"Total libro auxiliar al corte: <b>{_d(e['caja'])}</b><br>"
+            f"Saldo libro auxiliar después de repartir: <b>{_d(e['caja'] - a_repartir)}</b>"
+            + "".join(f"<br>⚠ {a}" for a in e.get("advertencias") or []))
 
     # --- 4. Documentos -------------------------------------------------
     def _armar_documentos(self):
@@ -480,7 +523,7 @@ class CierrePage(QWidget):
         lay.addLayout(self.tit_nuevo)
         self.box_nuevo = QVBoxLayout()
         lay.addLayout(self.box_nuevo)
-        self.tabla_pagos = _tabla(["Socio", "Aportes", "Utilidad a pagar"])
+        self.tabla_pagos = _tabla(["Socio", "Aportes", "Utilidad a pagar"], derecha=(1, 2))
         lay.addWidget(self.tabla_pagos, 1)
         fila = QHBoxLayout()
         self.lbl_cerrar = QLabel("Para aplicar el cierre escribe CERRAR:")
