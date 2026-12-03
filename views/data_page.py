@@ -417,10 +417,24 @@ class DataPage(QWidget):
             generar_documentos_cierre(db, anio, carpeta, progreso)
             return carpeta
 
-        CierreAnioDialog(anio, seguro(lambda: db.revision_cierre(anio)),
-                         lambda: self._on_caja_menor(anio),
-                         seguro(lambda: db.confirmar_gastos_caja_menor(anio)),
-                         seguro(generar), carpeta, parent=self).exec()
+        def vista_previa():
+            """Muestra cómo termina el año y cómo empieza el siguiente; True si se aplicó."""
+            from views.widgets.vista_previa_cierre_dialog import VistaPreviaCierreDialog
+            datos = seguro(lambda: db.vista_previa_apertura(anio))()
+            dlg = VistaPreviaCierreDialog(datos, seguro(lambda: db.aplicar_cierre(anio)), parent=self)
+            dlg.exec()
+            return dlg.aplicado
+
+        dialogo = CierreAnioDialog(anio, seguro(lambda: db.revision_cierre(anio)),
+                                   lambda: self._on_caja_menor(anio),
+                                   seguro(lambda: db.confirmar_gastos_caja_menor(anio)),
+                                   seguro(generar), carpeta, vista_previa=vista_previa, parent=self)
+        dialogo.exec()
+        if dialogo.aplicado:
+            ventana = self.window()
+            if hasattr(ventana, "aviso_cierre"):
+                ventana.aviso_cierre.mostrar(db.cierre_pendiente())
+            self.refresh_view()
 
     def _on_caja_menor(self, anio_inicial=None):
         import os

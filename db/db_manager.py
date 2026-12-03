@@ -645,6 +645,111 @@ class DBManager:
         return {"anio": anio, "aplicado": f"cierre_aplicado_{anio}" in cfg,
                 "checks": checks, "listo": all(c["ok"] for c in checks)}
 
+    def cierre_aplicado(self, anio):
+        cur = self.conn.cursor()
+        try:
+            cur.execute("SELECT 1 FROM config WHERE key = %s", (f"cierre_aplicado_{int(anio)}",))
+            return cur.fetchone() is not None
+        finally:
+            self.conn.rollback()
+
+    def vista_previa_apertura(self, anio):
+        """Cómo termina `anio` y con qué cifras arranca el año siguiente (solo lectura).
+
+        Las utilidades se pagan en efectivo y salen de caja: un pago por socio,
+        `aportes × factor` redondeado. Mora y papelería vuelven a 0; la
+        administración arranca con lo que sobró de la caja menor.
+        """
+        anio = int(anio)
+        util = self.calcular_utilidades(anio)
+        estado = self.estado_de_cuentas(anio)
+        cm = self.caja_menor(anio)
+        cur = self.conn.cursor()
+        cur.execute("SELECT key, value FROM config WHERE key IN ('total_admin', 'total_mora')")
+        cfg = {r["key"]: int(r["value"] or 0) for r in cur.fetchall()}
+        self.conn.rollback()
+        pagos = [{"socio": d["socio"], "aportes": d["saldo"], "utilidad": d["utilidad"]}
+                 for d in util["detalle"] if d["utilidad"] > 0]
+        total_pagos = sum(p["utilidad"] for p in pagos)
+        return {
+            "anio": anio, "siguiente": anio + 1, "factor": util["factor"],
+            "pagos": pagos, "total_pagos": total_pagos,
+            "caja_antes": estado["caja"], "caja_despues": estado["caja"] - total_pagos,
+            "total_aportes": util["total_aportes"],
+            "saldo_creditos": sum(f["saldo_credito"] for f in estado["socios"]),
+            "total_admin_actual": cfg.get("total_admin", 0),
+            "total_mora_actual": cfg.get("total_mora", 0),
+            "caja_menor_inicial_siguiente": cm["saldo"],
+        }
+
+    def aplicar_cierre(self, anio):
+        """Aplica el cierre de `anio`: paga las utilidades, reinicia mora y papelería y descongela.
+
+        Todo en una sola transacción (o se hace completo, o no se hace nada):
+        1. un renglón «Pago Utilidades» por socio en el libro auxiliar, fechado el
+           30-nov (negativo, saldo corrido) y `saldo_en_caja` baja en el total;
+        2. el saldo final de la caja menor queda fijado como saldo inicial del año
+           siguiente y `total_admin` / `total_mora` vuelven a 0;
+        3. se guarda una foto de las cifras (`cierre_foto_<año>`) y se marca
+           `cierre_aplicado_<año>`.
+        """
+        import json
+        from datetime import datetime
+        from config import fiscal_year_bounds
+        anio = int(anio)
+        if anio != self.cierre_pendiente():
+            raise ValueError(f"El cierre de {anio} no está pendiente.")
+        revision = self.revision_cierre(anio)
+        if not revision["listo"]:
+            raise ValueError("Faltan puntos por completar en la lista del cierre.")
+        prev = self.vista_previa_apertura(anio)
+        fin = fiscal_year_bounds(anio)[1]
+        cur = self.conn.cursor()
+        try:
+            cur.execute("SELECT value FROM config WHERE key = 'saldo_en_caja' FOR UPDATE")
+            caja = int(cur.fetchone()["value"])
+            cur.execute("SELECT saldo FROM auxiliar ORDER BY fecha DESC, id DESC LIMIT 1")
+            ultimo = cur.fetchone()
+            if ultimo is None or int(ultimo["saldo"]) != caja:
+                raise ValueError("El saldo en caja no coincide con el último renglón del libro "
+                                 "auxiliar; no se aplica el cierre.")
+            if caja != prev["caja_antes"]:
+                raise ValueError("La caja cambió desde la vista previa; vuelve a revisarla.")
+            saldo = caja
+            for p in prev["pagos"]:
+                saldo -= p["utilidad"]
+                cur.execute(
+                    "INSERT INTO auxiliar (fecha, tipo, socio, recibo, monto, saldo, cuota, id_credito) "
+                    "VALUES (%s, 'Pago Utilidades', %s, NULL, %s, %s, NULL, NULL)",
+                    (fin, p["socio"], -p["utilidad"], saldo))
+            if saldo != prev["caja_despues"]:
+                raise ValueError("Los pagos no cuadran con la caja esperada.")
+            cur.execute("UPDATE config SET value = %s WHERE key = 'saldo_en_caja'", (str(saldo),))
+            foto = {
+                "aplicado_en": datetime.now().isoformat(timespec="seconds"),
+                "factor": prev["factor"], "pagos": len(prev["pagos"]),
+                "total_pagos": prev["total_pagos"],
+                "caja_antes": prev["caja_antes"], "caja_despues": saldo,
+                "total_aportes": prev["total_aportes"], "saldo_creditos": prev["saldo_creditos"],
+                "total_admin": prev["total_admin_actual"], "total_mora": prev["total_mora_actual"],
+                "caja_menor_final": prev["caja_menor_inicial_siguiente"],
+            }
+            for clave, valor in (
+                (f"caja_menor_saldo_inicial_{anio + 1}", str(prev["caja_menor_inicial_siguiente"])),
+                ("total_admin", "0"), ("total_mora", "0"),
+                (f"cierre_foto_{anio}", json.dumps(foto)),
+                (f"cierre_aplicado_{anio}", foto["aplicado_en"]),
+            ):
+                cur.execute(
+                    "INSERT INTO config (key, value) VALUES (%s, %s) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (clave, valor))
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        self.actualizar_tope_de_cierre()
+        return foto
+
     def _saldos_al_cierre(self, cur, fin):
         """Saldo de aportes de cada socio a la fecha `fin` ('YYYY-MM-DD').
 
@@ -902,7 +1007,7 @@ class DBManager:
             # Por fecha y luego por id: un renglón agregado después con una fecha
             # pasada no debe quedar como "el último" solo por tener un id alto.
             cur.execute(
-                "SELECT saldo FROM auxiliar WHERE fecha <= %s "
+                "SELECT saldo FROM auxiliar WHERE fecha <= %s AND tipo <> 'Pago Utilidades' "
                 "ORDER BY fecha DESC, id DESC LIMIT 1", (fin,))
             r = cur.fetchone()
             if r is None:

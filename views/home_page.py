@@ -336,6 +336,16 @@ class HomePage(QWidget):
         papeleria = int(r["admin"]) if r and r["admin"] is not None else 0
         total_mora = int(r["mora"]) if r and r["mora"] is not None else 0
         gran_total_admin = papeleria + total_mora
+        # Con el cierre del año anterior aplicado, Administración es la caja menor:
+        # lo que sobró del año pasado + papelería y mora de este año - gastos.
+        caja_menor = None
+        try:
+            from config import fiscal_year_actual
+            anio_actual = int(fiscal_year_actual())
+            if self.db_manager.cierre_aplicado(anio_actual - 1):
+                caja_menor = self.db_manager.caja_menor(anio_actual)
+        except Exception:
+            self.db_manager.conn.rollback()
         total_creditos = int(r["ncred"]) if r and r["ncred"] is not None else 0
 
 
@@ -384,9 +394,17 @@ class HomePage(QWidget):
         add_row("Saldo en Caja:", f"$ {format_miles_colombian_int(saldo_caja)}", is_bold=True)
         
         # Sección Admin con desglose
-        add_row("Administración Total:", f"$ {format_miles_colombian_int(gran_total_admin)}", is_bold=True)
-        add_row("- Papelería:", f"$ {format_miles_colombian_int(papeleria)}", is_subitem=True)
-        add_row("- Por Mora:", f"$ {format_miles_colombian_int(total_mora)}", is_subitem=True)
+        if caja_menor:
+            m = lambda x: f"$ {format_miles_colombian_int(x)}"
+            add_row("Administración Total:", m(caja_menor["saldo"]), is_bold=True)
+            add_row("- Saldo año anterior:", m(caja_menor["saldo_anterior"] or 0), is_subitem=True)
+            add_row("- Papelería:", m(caja_menor["ingresos_papeleria"]), is_subitem=True)
+            add_row("- Por Mora:", m(caja_menor["ingresos_mora"]), is_subitem=True)
+            add_row("- Gastos:", "- " + m(caja_menor["total_gastos"]), is_subitem=True)
+        else:
+            add_row("Administración Total:", f"$ {format_miles_colombian_int(gran_total_admin)}", is_bold=True)
+            add_row("- Papelería:", f"$ {format_miles_colombian_int(papeleria)}", is_subitem=True)
+            add_row("- Por Mora:", f"$ {format_miles_colombian_int(total_mora)}", is_subitem=True)
         
         # Separador visual opcional o espacio
         spacer = QFrame()

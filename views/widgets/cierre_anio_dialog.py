@@ -20,11 +20,12 @@ class CierreAnioDialog(QDialog):
     """
 
     def __init__(self, anio, revisar, abrir_caja_menor, confirmar_gastos, generar, carpeta,
-                 parent=None):
+                 vista_previa=None, parent=None):
         super().__init__(parent)
         self._anio = anio
         self._revisar, self._abrir, self._confirmar = revisar, abrir_caja_menor, confirmar_gastos
-        self._generar, self._carpeta = generar, carpeta
+        self._generar, self._carpeta, self._vista_previa = generar, carpeta, vista_previa
+        self.aplicado = False
         self.setWindowTitle(f"Cierre de año {anio}")
         self.setModal(True)
         self.setMinimumSize(680, 480)
@@ -74,6 +75,12 @@ class CierreAnioDialog(QDialog):
         self.btn_carpeta.clicked.connect(self._abrir_carpeta)
         docs.addWidget(self.btn_generar)
         docs.addWidget(self.btn_carpeta)
+        self.btn_aplicar = QPushButton("Vista previa y aplicar cierre…")
+        self.btn_aplicar.setStyleSheet(
+            "QPushButton{background:#1a365d;color:white;font-weight:bold;padding:10px 20px;"
+            "border-radius:8px;border:none;}QPushButton:disabled{background:#D1D5DB;color:#6B7280;}")
+        self.btn_aplicar.clicked.connect(self._on_aplicar)
+        docs.addWidget(self.btn_aplicar)
         docs.addStretch()
         lay.insertLayout(lay.count() - 1, docs)
         self._refrescar()
@@ -112,6 +119,9 @@ class CierreAnioDialog(QDialog):
         self.btn_confirmar.setEnabled(not gastos_ok)
         self.btn_generar.setEnabled(r["listo"] and not r["aplicado"])
         self.btn_carpeta.setVisible(os.path.isdir(self._carpeta))
+        # El cierre se aplica solo después de generar y revisar los documentos.
+        self.btn_aplicar.setEnabled(r["listo"] and not r["aplicado"] and os.path.isdir(self._carpeta)
+                                    and self._vista_previa is not None)
         if r["aplicado"]:
             self._estado.setText("Este cierre ya fue aplicado.")
         elif r["listo"]:
@@ -165,3 +175,8 @@ class CierreAnioDialog(QDialog):
 
     def _abrir_carpeta(self):
         QDesktopServices.openUrl(QUrl.fromLocalFile(self._carpeta))
+
+    def _on_aplicar(self):
+        if self._vista_previa():
+            self.aplicado = True
+            self.accept()
