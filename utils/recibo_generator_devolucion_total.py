@@ -2,6 +2,7 @@ import os
 from openpyxl import load_workbook
 from datetime import date
 from config import (
+    numero_de_recibo,
     format_miles_colombian_int,
     ASSETS_DIR, RECIBOS_OUTPUT_DIR, get_hoy,
 )
@@ -30,13 +31,13 @@ def generar_recibo_devolucion_total(recibo_id: int, socio_data: dict, valor: int
     try:
         os.makedirs(OUTPUT_FOLDER_PATH, exist_ok=True)
 
-        file_name = f"Devolucion_total_{recibo_id}_{get_hoy().strftime('%Y%m%d')}.xlsx"
+        file_name = f"Devolucion_total_{numero_de_recibo(recibo_id)}_{get_hoy().strftime('%Y%m%d')}.xlsx"
         output_path = os.path.join(OUTPUT_FOLDER_PATH, file_name)
 
         wb = load_workbook(TEMPLATE_PATH)
         ws = wb.active
 
-        ws[RECIBO_ID_CELL] = recibo_id
+        ws[RECIBO_ID_CELL] = numero_de_recibo(recibo_id)
         ws[VALOR_CELL] = format_miles_colombian_int(valor)
         ws[FECHA_CELL] = get_hoy().strftime("%d/%m/%Y")
         ws[SOCIO_CELL] = f"{socio_data['nombres']} {socio_data['apellidos']}".upper()

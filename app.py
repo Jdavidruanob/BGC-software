@@ -100,10 +100,6 @@ def main():
     # porque es `connect()` quien carga el .env (y con él APP_ENV).
     print(f"🌐 Entorno: {entorno.resumen()}")
 
-    # Sincronizar la carpeta de recibos con la base: baja los que falten y
-    # borra los que ya no existan en la base. No bloquea el arranque si falla.
-    sincronizar_recibos(db_manager.conn, RECIBOS_OUTPUT_DIR)
-
     # Cierre de año pendiente: congela el sistema en el 30 de noviembre de ese año
     # (los recibos nuevos cuentan como de ese año) hasta que se aplique el cierre.
     try:
@@ -111,6 +107,10 @@ def main():
     except Exception as e:
         print(f"⚠️ No se pudo revisar el cierre de año: {e}")
         anio_cierre = None
+
+    # (Después de fijar la numeración del año.) Sincronizar la carpeta de recibos con la base: baja los que falten y
+    # borra los que ya no existan en la base. No bloquea el arranque si falla.
+    sincronizar_recibos(db_manager.conn, RECIBOS_OUTPUT_DIR)
 
     # Construir servicios inyectando repos desde db_manager
     aporte_svc = AporteService(db_manager.db_conn, db_manager.config_repo, db_manager.auxiliar_repo)

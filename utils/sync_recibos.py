@@ -13,8 +13,11 @@ el sistema (`Recibo_<n>.xlsx`); cualquier otro archivo que el usuario haya
 dejado ahí se respeta.
 """
 
+import io
 import os
 import re
+
+import config
 
 # Solo se administran los archivos que genera el propio sistema. El mismo
 # recibo puede estar en disco con tres nombres distintos:
@@ -40,8 +43,56 @@ def _id_de_recibo(nombre):
     return None
 
 
+# Celdas donde las plantillas escriben el número de recibo (ver recibo_generator_*).
+_CELDAS_NUMERO = ("D4", "B4", "B5", "B6")
+_MARCA = ".numeracion"
+
+
+def _renumerar(contenido, recibo_id, numero):
+    """Cambia en el Excel el id del recibo por el número del año (si el archivo trae el id)."""
+    try:
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(contenido))
+        ws = wb.active
+        for celda in _CELDAS_NUMERO:
+            if str(ws[celda].value).strip() == str(recibo_id):
+                ws[celda] = numero
+                salida = io.BytesIO()
+                wb.save(salida)
+                return salida.getvalue()
+    except Exception as e:
+        print(f"⚠️ No se pudo renumerar el recibo {recibo_id}: {e}")
+    return contenido
+
+
+def _preparar_numeracion(output_dir, base):
+    """Con numeración por año, la carpeta solo sirve si fue armada con esta misma base.
+
+    Una carpeta armada antes (o con otra base) tiene archivos cuyo nombre es el
+    id de la base, no el número del año; se borran para que se bajen de nuevo bien.
+    """
+    marca = os.path.join(output_dir, _MARCA)
+    try:
+        with open(marca) as f:
+            if f.read().strip() == str(base):
+                return
+    except OSError:
+        pass
+    for nombre in os.listdir(output_dir):
+        if _id_de_recibo(nombre) is not None:
+            try:
+                os.remove(os.path.join(output_dir, nombre))
+            except Exception as e:
+                print(f"❌ No se pudo limpiar {nombre}: {e}")
+    with open(marca, "w") as f:
+        f.write(str(base))
+
+
 def sincronizar_recibos(conn, output_dir):
     """Deja `output_dir` igual a la tabla `recibos_archivos`.
+
+    Desde 2027 la carpeta solo tiene los recibos del año fiscal en curso, con el
+    número que arranca en 1 (ver `config.numero_de_recibo`).
 
     Devuelve (descargados, borrados). Nunca lanza: cualquier fallo se reporta
     por consola y no interrumpe el arranque ni el refresco de la app.
@@ -49,9 +100,14 @@ def sincronizar_recibos(conn, output_dir):
     try:
         os.makedirs(output_dir, exist_ok=True)
         cur = conn.cursor()
+        base = config.get_base_recibos()
+        if base:
+            _preparar_numeracion(output_dir, base)
 
-        # 1) IDs que hay en la base (barato: sin traer los binarios).
-        cur.execute("SELECT recibo_id FROM recibos_archivos ORDER BY recibo_id")
+        # 1) IDs que hay en la base (barato: sin traer los binarios). Con
+        #    numeración por año, solo los del año en curso.
+        cur.execute("SELECT recibo_id FROM recibos_archivos WHERE recibo_id > %s "
+                    "ORDER BY recibo_id", (base,))
         ids_remotos = {row["recibo_id"] for row in cur.fetchall()}
 
         # 2) Lo que hay en disco, solo archivos con nombre de recibo. Un mismo
@@ -59,8 +115,9 @@ def sincronizar_recibos(conn, output_dir):
         #    así que se guardan todos para poder borrarlos todos.
         en_disco = {}
         for nombre in os.listdir(output_dir):
-            rid = _id_de_recibo(nombre)
-            if rid is not None:
+            numero = _id_de_recibo(nombre)
+            if numero is not None:
+                rid = config.id_de_numero(numero) if base else numero
                 en_disco.setdefault(rid, []).append(os.path.join(output_dir, nombre))
 
         # 3) Descargar los que faltan.
@@ -76,9 +133,13 @@ def sincronizar_recibos(conn, output_dir):
                 if row["xlsx_bytes"] is None:
                     continue
                 try:
-                    destino = os.path.join(output_dir, f"Recibo_{rid}.xlsx")
+                    numero = config.numero_de_recibo(rid)
+                    contenido = bytes(row["xlsx_bytes"])
+                    if numero != rid:
+                        contenido = _renumerar(contenido, rid, numero)
+                    destino = os.path.join(output_dir, f"Recibo_{numero}.xlsx")
                     with open(destino, "wb") as f:
-                        f.write(bytes(row["xlsx_bytes"]))
+                        f.write(contenido)
                     descargados += 1
                 except Exception as e:
                     print(f"❌ No se pudo guardar el recibo {rid}: {e}")

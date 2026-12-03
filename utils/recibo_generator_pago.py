@@ -3,6 +3,7 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment 
 from datetime import date
 from config import (
+    numero_de_recibo,
     format_miles_colombian_int, 
     format_full_name_for_excel, 
     ASSETS_DIR, RECIBOS_OUTPUT_DIR, get_hoy 
@@ -61,7 +62,7 @@ def generar_recibo_solo_pagos(
 
     try:
         os.makedirs(OUTPUT_FOLDER_PATH, exist_ok=True)
-        file_name = f"Recibo_{recibo_id}_{get_hoy().strftime('%Y%m%d')}.xlsx"
+        file_name = f"Recibo_{numero_de_recibo(recibo_id)}_{get_hoy().strftime('%Y%m%d')}.xlsx"
         output_path = os.path.join(OUTPUT_FOLDER_PATH, file_name)
 
         # 2. SELECCIÓN DE PLANTILLA SEGÚN CANTIDAD
@@ -79,7 +80,7 @@ def generar_recibo_solo_pagos(
         ws = wb.active
 
         # --- CABECERA ---
-        ws[RECIBO_ID_CELL] = recibo_id
+        ws[RECIBO_ID_CELL] = numero_de_recibo(recibo_id)
         ws[FECHA_CELL] = get_hoy().strftime("%d/%m/%Y")
         
         recibi_de_full_name = f"{recibi_de_data['nombres']} {recibi_de_data['apellidos']}".upper()

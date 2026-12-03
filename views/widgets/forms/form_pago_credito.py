@@ -1,5 +1,6 @@
 # views/forms/form_pago_credito.py
 
+from config import numero_de_recibo
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QComboBox, QLineEdit, QPushButton,
     QHBoxLayout, QFrame, QSizePolicy, QCheckBox, QMessageBox
@@ -339,7 +340,7 @@ class FormPagoCredito(QWidget):
                     msg_final += "<br>"
                 show_info(self, "Resumen de Transacción", msg_final)
             if excel_path:
-                show_success(self, "Pago Registrado", f"Recibo #{recibo_id} generado.", file_path=excel_path)
+                show_success(self, "Pago Registrado", f"Recibo #{numero_de_recibo(recibo_id)} generado.", file_path=excel_path)
             self.operation_registered.emit()
             self.clear_form()
         except ValueError as e:

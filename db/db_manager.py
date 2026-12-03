@@ -582,7 +582,25 @@ class DBManager:
         import config
         anio = self.cierre_pendiente()
         config.set_fecha_tope(date(anio, 11, 30) if anio else None)
+        self.actualizar_base_recibos()
         return anio
+
+    def actualizar_base_recibos(self):
+        """Fija desde qué id se numeran los recibos del año fiscal en curso (ver config)."""
+        import config
+        anio = int(config.fiscal_year_actual())
+        base = 0
+        if anio >= config.PRIMER_ANIO_NUMERACION:
+            cur = self.conn.cursor()
+            try:
+                cur.execute(
+                    f"SELECT COALESCE(MAX(r.id), 0) AS base FROM recibos r "
+                    f"WHERE {self._FECHA_RECIBO_SQL} < %s", (f"{anio - 1}-12-01",))
+                base = cur.fetchone()["base"]
+            finally:
+                self.conn.rollback()  # solo lectura: no dejar la transacción abierta
+        config.set_base_recibos(base)
+        return base
 
     def confirmar_gastos_caja_menor(self, anio):
         """Deja constancia de que los gastos de caja menor del año ya están completos."""

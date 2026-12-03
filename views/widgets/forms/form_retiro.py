@@ -1,3 +1,4 @@
+from config import numero_de_recibo
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QLineEdit, QPushButton, QComboBox,
     QHBoxLayout, QSizePolicy, QSpacerItem, QFrame
@@ -212,9 +213,9 @@ class FormRetiro(QWidget):
         try:
             recibo_id, excel_path, _ = self._service.register(socio['id'], socio, monto)
             if excel_path:
-                show_success(self, "", f"Retiro registrado exitosamente. Recibo #{recibo_id}", file_path=excel_path)
+                show_success(self, "", f"Retiro registrado exitosamente. Recibo #{numero_de_recibo(recibo_id)}", file_path=excel_path)
             else:
-                show_success(self, "", f"Retiro registrado exitosamente. Recibo #{recibo_id}")
+                show_success(self, "", f"Retiro registrado exitosamente. Recibo #{numero_de_recibo(recibo_id)}")
             self.operation_registered.emit()
             self.refresh()
         except ValueError as e:

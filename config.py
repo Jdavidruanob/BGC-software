@@ -181,6 +181,39 @@ def anios_contables(cantidad=3):
     return [actual - i for i in range(cantidad)]
 
 
+# --- Numeración de recibos por año ---------------------------------------
+# En la base cada recibo tiene un id único para siempre (no se puede reiniciar).
+# Lo que ve el operador —el número en el Excel, en el nombre del archivo, en los
+# mensajes y en el Libro Auxiliar— arranca en 1 cada año fiscal desde 2027:
+# número = id − (id del último recibo del año anterior). Hasta 2026 el número
+# es el id, como siempre.
+PRIMER_ANIO_NUMERACION = 2027
+_BASE_RECIBOS = 0
+
+
+def set_base_recibos(base):
+    """Id del último recibo de los años anteriores (0 si todavía no aplica)."""
+    global _BASE_RECIBOS
+    _BASE_RECIBOS = int(base or 0)
+
+
+def get_base_recibos():
+    return _BASE_RECIBOS
+
+
+def numero_de_recibo(recibo_id):
+    """Número que se muestra de un recibo del año en curso (los viejos conservan su id)."""
+    if recibo_id is None:
+        return None
+    recibo_id = int(recibo_id)
+    return recibo_id - _BASE_RECIBOS if recibo_id > _BASE_RECIBOS else recibo_id
+
+
+def id_de_numero(numero):
+    """Inverso de `numero_de_recibo` para el año en curso."""
+    return int(numero) + _BASE_RECIBOS
+
+
 def fiscal_year_bounds(anio=None):
     """Rango (inicio, fin) de un año fiscal, como 'YYYY-MM-DD'.
 

@@ -1,5 +1,6 @@
 
 
+from config import numero_de_recibo
 import os
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QComboBox, QLineEdit, QPushButton,
@@ -213,7 +214,7 @@ class FormAporte(QWidget):
         try:
             recibo_id, excel_path = self._service.register(recibi['id'], recibi, aportes, count_cobrables)
             if excel_path:
-                show_success(self, "", f"Recibo #{recibo_id} creado y saldos actualizados.", file_path=excel_path)
+                show_success(self, "", f"Recibo #{numero_de_recibo(recibo_id)} creado y saldos actualizados.", file_path=excel_path)
             else:
                 show_warning(self, "", "Recibo creado y saldos actualizados, pero hubo un error al generar el archivo Excel.")
             self.operation_registered.emit()

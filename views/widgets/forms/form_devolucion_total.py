@@ -1,3 +1,4 @@
+from config import numero_de_recibo
 import os
 
 from PySide6.QtWidgets import (
@@ -129,10 +130,10 @@ class FormDevolucionTotal(QWidget):
             recibo_id, excel_path, _ = self._service.register(socio["id"], socio)
             if excel_path:
                 show_success(
-                    self, "", f"Devolución total registrada. Recibo #{recibo_id}", file_path=excel_path
+                    self, "", f"Devolución total registrada. Recibo #{numero_de_recibo(recibo_id)}", file_path=excel_path
                 )
             else:
-                show_success(self, "", f"Devolución total registrada. Recibo #{recibo_id}")
+                show_success(self, "", f"Devolución total registrada. Recibo #{numero_de_recibo(recibo_id)}")
             self.operation_registered.emit()
             self.refresh()
         except ValueError as e:

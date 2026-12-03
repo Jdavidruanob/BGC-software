@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, QDate
 from PySide6.QtGui import QIntValidator # ¡Asegúrate de que QIntValidator esté importado!
 import os
 
-from config import load_styles, format_miles_colombian_int, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR, RECIBOS_OUTPUT_DIR, get_anio_vista, fiscal_year_bounds
+from config import numero_de_recibo, id_de_numero, get_base_recibos, load_styles, format_miles_colombian_int, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR, RECIBOS_OUTPUT_DIR, get_anio_vista, fiscal_year_bounds
 from utils.sync_recibos import sincronizar_recibos
 from utils.message_boxes import show_info
 
@@ -246,7 +246,7 @@ class AssistantPage(QWidget):
         numero_text = self.numero_search_input.text().strip()
         if numero_text:
             try:
-                self.filter_numero = int(numero_text)
+                self.filter_numero = id_de_numero(numero_text) if get_base_recibos() else int(numero_text)
             except ValueError:
                 self.filter_numero = None 
         else:
@@ -352,8 +352,9 @@ class AssistantPage(QWidget):
         self.table_widget.setItem(row_index, 2, item_socio)
         
         # COLUMNA 3: Recibo
-        recibo_val = str(op.get("recibo", "")) if op.get("recibo") is not None else ""
+        recibo_val = str(numero_de_recibo(op["recibo"])) if op.get("recibo") is not None else ""
         item_recibo = QTableWidgetItem(recibo_val)
+        item_recibo.setData(Qt.UserRole, op.get("recibo"))  # id real en la base
         item_recibo.setTextAlignment(Qt.AlignCenter | Qt.AlignVCenter)
         self.table_widget.setItem(row_index, 3, item_recibo)
 
@@ -404,7 +405,7 @@ class AssistantPage(QWidget):
         anular_action = None
         if recibo_id is not None and self._reversion is not None:
             anular_action = menu.addAction(
-                f"↩️ Eliminar el recibo #{recibo_id} completo (deshace todo)"
+                f"↩️ Eliminar el recibo #{numero_de_recibo(recibo_id)} completo (deshace todo)"
             )
 
         # Envío manual por WhatsApp: mismo camino que usa el bot, encolado
@@ -412,7 +413,7 @@ class AssistantPage(QWidget):
         enviar_recibo_action = None
         if recibo_id is not None and self._notificaciones is not None:
             enviar_recibo_action = menu.addAction(
-                f"📤 Enviar recibo #{recibo_id} por WhatsApp"
+                f"📤 Enviar recibo #{numero_de_recibo(recibo_id)} por WhatsApp"
             )
 
         letra_id = self._letra_de_fila(item.row())
@@ -439,10 +440,17 @@ class AssistantPage(QWidget):
         item = self.table_widget.item(row, 3)
         if not item or not item.text().strip():
             return None
+        real = item.data(Qt.UserRole)
+        if real is not None:
+            return int(real)  # id real en la base
         try:
             return int(item.text().strip())
         except ValueError:
             return None
+
+    def _numero_de_fila(self, row):
+        """Número del recibo tal como se le muestra al operador."""
+        return numero_de_recibo(self._recibo_de_fila(row))
 
     def _letra_de_fila(self, row):
         """Letra del crédito de una fila de la tabla, o None si no tiene."""
@@ -461,7 +469,7 @@ class AssistantPage(QWidget):
         msg = QMessageBox(self)
         msg.setWindowTitle("Enviar recibo por WhatsApp")
         msg.setIcon(QMessageBox.Question)
-        msg.setText(f"¿Enviar el recibo #{recibo_id} por WhatsApp al socio?")
+        msg.setText(f"¿Enviar el recibo #{numero_de_recibo(recibo_id)} por WhatsApp al socio?")
         msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
         msg.button(QMessageBox.Yes).setText("Sí, enviar")
         msg.button(QMessageBox.No).setText("Cancelar")
@@ -479,7 +487,7 @@ class AssistantPage(QWidget):
 
         show_info(
             self, "Recibo en camino",
-            f"El recibo #{recibo_id} quedó en cola para enviarse a {socio} por "
+            f"El recibo #{numero_de_recibo(recibo_id)} quedó en cola para enviarse a {socio} por "
             "WhatsApp. Le llegará en menos de un minuto.",
         )
 
@@ -534,7 +542,7 @@ class AssistantPage(QWidget):
         )
 
         texto = (
-            f"Se va a eliminar el recibo #{recibo_id} y a deshacer todo lo que hizo:\n\n"
+            f"Se va a eliminar el recibo #{numero_de_recibo(recibo_id)} y a deshacer todo lo que hizo:\n\n"
             f"{detalle}\n\n"
             f"Con esto {movimiento_caja}."
         )
@@ -573,7 +581,7 @@ class AssistantPage(QWidget):
         # El Excel del recibo eliminado tiene que desaparecer también de la
         # carpeta: si no, queda un archivo de un recibo que ya no existe.
         sincronizar_recibos(self.db_manager.conn, RECIBOS_OUTPUT_DIR)
-        aviso = f"El recibo #{recibo_id} se eliminó y sus movimientos se revirtieron."
+        aviso = f"El recibo #{numero_de_recibo(recibo_id)} se eliminó y sus movimientos se revirtieron."
         if resultado["letras_fallidas"]:
             letras = ", ".join(str(l) for l in resultado["letras_fallidas"])
             aviso += (

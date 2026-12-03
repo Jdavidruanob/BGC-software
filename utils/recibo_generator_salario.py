@@ -3,6 +3,7 @@ import os
 from openpyxl import load_workbook
 
 from config import (
+    numero_de_recibo,
     ASSETS_DIR, RECIBOS_OUTPUT_DIR, format_miles_colombian_int, get_hoy,
 )
 
@@ -45,13 +46,13 @@ def generar_recibo_salario(recibo_id: int, valor: int, mes: str = None):
     try:
         os.makedirs(OUTPUT_FOLDER_PATH, exist_ok=True)
 
-        file_name = f"Recibo_{recibo_id}_{get_hoy().strftime('%Y%m%d')}.xlsx"
+        file_name = f"Recibo_{numero_de_recibo(recibo_id)}_{get_hoy().strftime('%Y%m%d')}.xlsx"
         output_path = os.path.join(OUTPUT_FOLDER_PATH, file_name)
 
         wb = load_workbook(TEMPLATE_PATH)
         ws = wb.active
 
-        ws[RECIBO_ID_CELL] = recibo_id
+        ws[RECIBO_ID_CELL] = numero_de_recibo(recibo_id)
         ws[VALOR_CELL] = format_miles_colombian_int(valor)
         ws[FECHA_CELL] = get_hoy().strftime("%d/%m/%Y")
         ws[MES_CELL] = mes or nombre_mes()

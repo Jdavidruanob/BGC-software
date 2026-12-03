@@ -3,6 +3,7 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment # Importa Alignment para centrar texto
 from datetime import date
 from config import (
+    numero_de_recibo,
     format_miles_colombian_int, 
     format_full_name_for_excel, 
     ASSETS_DIR, RECIBOS_OUTPUT_DIR, get_hoy, get_hoy_str
@@ -41,14 +42,14 @@ def generar_recibo_retiro(
         # Asegúrate de que la carpeta de salida exista
         os.makedirs(OUTPUT_FOLDER_PATH, exist_ok=True)
 
-        file_name = f"Recibo_{recibo_id}_{get_hoy().strftime('%Y%m%d')}.xlsx"
+        file_name = f"Recibo_{numero_de_recibo(recibo_id)}_{get_hoy().strftime('%Y%m%d')}.xlsx"
         output_path = os.path.join(OUTPUT_FOLDER_PATH, file_name)
 
         wb = load_workbook(TEMPLATE_RETIRO_PATH)
         ws = wb.active
 
         # --- Reemplazar datos en el recibo ---
-        ws[RECIBO_ID_CELL] = recibo_id
+        ws[RECIBO_ID_CELL] = numero_de_recibo(recibo_id)
         ws[MONTO_RETIRA_CELL] = format_miles_colombian_int(monto_retiro)
         ws[FECHA_CELL] = get_hoy().strftime("%d/%m/%Y")
 

@@ -1,3 +1,4 @@
+from config import numero_de_recibo
 import os
 
 from PySide6.QtCore import Qt, Signal
@@ -143,7 +144,7 @@ class FormSalario(QWidget):
 
         try:
             recibo_id, excel_path, _ = self._service.register(monto, mes)
-            mensaje = f"Salario de {mes} registrado. Recibo #{recibo_id}"
+            mensaje = f"Salario de {mes} registrado. Recibo #{numero_de_recibo(recibo_id)}"
             if excel_path:
                 show_success(self, "", mensaje, file_path=excel_path)
             else:

@@ -1,3 +1,4 @@
+from config import numero_de_recibo
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QComboBox, QLineEdit, QPushButton,
     QHBoxLayout, QFrame, QSizePolicy, QCheckBox, QMessageBox
@@ -461,7 +462,7 @@ class FormCombinado(QWidget):
                     msg_final += "<br>"
                 show_info(self, "Resumen Transacción", msg_final)
             if excel_path:
-                show_success(self, "", f"Recibo combinado #{recibo_id} creado.", file_path=excel_path)
+                show_success(self, "", f"Recibo combinado #{numero_de_recibo(recibo_id)} creado.", file_path=excel_path)
             self.operation_registered.emit()
             self.limpiar_formulario()
         except ValueError as e:
