@@ -647,6 +647,73 @@ class DBManager:
         return {"anio": anio, "aplicado": f"cierre_aplicado_{anio}" in cfg,
                 "checks": checks, "listo": all(c["ok"] for c in checks)}
 
+    def listar_familias(self):
+        """Familias y socios para la pantalla «Familias».
+
+        Devuelve {familias: [{id, nombre}], socios: [{id, nombre, activo, familia_id}]}.
+        La familia de un socio (`socios.familia_id`) es la que usa también el bot para
+        los aportes familiares, y el cierre para agrupar los balances.
+        """
+        cur = self.conn.cursor()
+        try:
+            cur.execute("SELECT id, nombre FROM familias ORDER BY lower(nombre), id")
+            familias = [{"id": r["id"], "nombre": r["nombre"] or ""} for r in cur.fetchall()]
+            cur.execute("SELECT id, nombres, apellidos, COALESCE(activo, 1) AS activo, familia_id "
+                        "FROM socios ORDER BY apellidos, nombres")
+            socios = [{"id": r["id"], "nombre": f"{r['apellidos']} {r['nombres']}".strip(),
+                       "activo": int(r["activo"]), "familia_id": r["familia_id"]}
+                      for r in cur.fetchall()]
+            return {"familias": familias, "socios": socios}
+        finally:
+            self.conn.rollback()
+
+    def guardar_familias(self, nuevas, renombradas, eliminadas, asignaciones):
+        """Aplica de una vez los cambios de la pantalla «Familias» (todo o nada).
+
+        - `nuevas`: [(id_temporal, nombre)] (ids temporales negativos);
+        - `renombradas`: [(id, nombre)];
+        - `eliminadas`: [id] (sus socios quedan sin familia, salvo que se reasignen);
+        - `asignaciones`: {socio_id: familia_id | None}, donde la familia puede ser un id temporal.
+        """
+        cur = self.conn.cursor()
+        try:
+            cur.execute("SELECT id, nombre FROM familias")
+            actuales = {r["id"]: (r["nombre"] or "") for r in cur.fetchall()}
+            nombres = dict(actuales)
+            for fid in eliminadas:
+                nombres.pop(fid, None)
+            for fid, nombre in renombradas:
+                nombres[fid] = nombre
+            for tmp, nombre in nuevas:
+                nombres[tmp] = nombre
+            vistos = set()
+            for nombre in nombres.values():
+                clave = " ".join(nombre.lower().split())
+                if not clave:
+                    raise ValueError("Toda familia necesita un nombre.")
+                if clave in vistos:
+                    raise ValueError(f"Hay dos familias con el nombre «{nombre}».")
+                vistos.add(clave)
+            nuevos_ids = {}
+            for tmp, nombre in nuevas:
+                cur.execute("INSERT INTO familias (nombre) VALUES (%s) RETURNING id", (nombre.strip(),))
+                nuevos_ids[tmp] = cur.fetchone()["id"]
+            for fid, nombre in renombradas:
+                cur.execute("UPDATE familias SET nombre = %s WHERE id = %s", (nombre.strip(), fid))
+            for sid, fid in asignaciones.items():
+                fid = nuevos_ids.get(fid, fid)
+                if fid is not None and fid not in nombres and fid not in nuevos_ids.values():
+                    raise ValueError("Se intentó asignar un socio a una familia que ya no existe.")
+                cur.execute("UPDATE socios SET familia_id = %s WHERE id = %s", (fid, sid))
+            for fid in eliminadas:
+                cur.execute("UPDATE socios SET familia_id = NULL WHERE familia_id = %s", (fid,))
+                cur.execute("DELETE FROM familias WHERE id = %s", (fid,))
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        self.invalidate_members()
+
     def cierre_aplicado(self, anio):
         cur = self.conn.cursor()
         try:

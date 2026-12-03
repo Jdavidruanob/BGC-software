@@ -84,6 +84,15 @@ class MembersPage(QWidget):
         manual_btn.clicked.connect(self.open_manual_credit_dialog)
         top_bar.addWidget(manual_btn)
 
+        familias_btn = QPushButton("  Familias")
+        familias_btn.setObjectName("posSecondaryButton")
+        familias_btn.setFixedHeight(45)
+        familias_btn.setIconSize(QSize(18, 18))
+        familias_btn.setIcon(load_svg_icon("icons/users-group.svg"))
+        familias_btn.setCursor(Qt.PointingHandCursor)
+        familias_btn.clicked.connect(self.open_familias_dialog)
+        top_bar.addWidget(familias_btn)
+
         self.search_box = QLineEdit()
         self.search_box.setObjectName("searchBox-members")
         self.search_box.setPlaceholderText(" Buscar socio por nombre o apellido")
@@ -350,6 +359,29 @@ class MembersPage(QWidget):
     def update_member_cards(self, members):
         """Compatibilidad con llamadas antiguas: redibuja desde la lista completa."""
         self.refresh_members()
+
+    def open_familias_dialog(self):
+        """Pantalla para crear, renombrar y eliminar familias y asignar a sus integrantes."""
+        from views.widgets.familias_dialog import FamiliasDialog
+        db = self.db_manager
+
+        def seguro(fn):
+            def envoltura(*a, **k):
+                try:
+                    return fn(*a, **k)
+                except Exception:
+                    db.conn.rollback()  # una consulta fallida deja la sesión abortada
+                    raise
+            return envoltura
+
+        try:
+            dialog = FamiliasDialog(seguro(db.listar_familias), seguro(db.guardar_familias), self)
+        except Exception as e:
+            show_error(self, "Error", f"No se pudieron cargar las familias: {e}")
+            return
+        dialog.exec()
+        if dialog.guardado:
+            self.refresh_members()
 
     def refresh_view(self):
         print("🔁 Refrescando vista members")
