@@ -89,6 +89,7 @@ class MainWindow(QMainWindow):
         self.btn_assistant = QPushButton(" Auxiliar")
         self.btn_members = QPushButton(" Socios")
         self.btn_data = QPushButton(" Datos")
+        self.btn_cierre = QPushButton(" Cierre")
 
         # Ruta del ícono de cada botón (se tiñe según el estado activo/inactivo)
         self._nav_icon_path = {
@@ -96,19 +97,21 @@ class MainWindow(QMainWindow):
             "assistant": "icons/library.svg",
             "members": "icons/users-group.svg",
             "data": "icons/chart-area-line.svg",
+            "cierre": "icons/check.svg",
         }
         self._nav_btn = {
             "home": self.btn_home,
             "assistant": self.btn_assistant,
             "members": self.btn_members,
             "data": self.btn_data,
+            "cierre": self.btn_cierre,
         }
         # Íconos en gris desactivado por defecto (el activo se resalta luego)
         for nombre, btn in self._nav_btn.items():
             btn.setIcon(load_svg_icon_tinted(self._nav_icon_path[nombre], NAV_ICON_INACTIVO))
 
         # Configuración de botones
-        for btn in [self.btn_home, self.btn_assistant, self.btn_members, self.btn_data]:
+        for btn in [self.btn_home, self.btn_assistant, self.btn_members, self.btn_data, self.btn_cierre]:
             btn.setIconSize(QSize(24, 24))
             btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
             top_layout.addWidget(btn, alignment=Qt.AlignRight)
@@ -123,6 +126,7 @@ class MainWindow(QMainWindow):
         self.btn_assistant.clicked.connect(lambda: self.show_view("assistant"))
         self.btn_members.clicked.connect(lambda: self.show_view("members"))
         self.btn_data.clicked.connect(lambda: self.show_view("data"))
+        self.btn_cierre.clicked.connect(lambda: self.show_view("cierre"))
 
         # Aviso de actualización (oculto hasta que haya una versión nueva).
         self.update_banner = UpdateBanner()
@@ -136,7 +140,7 @@ class MainWindow(QMainWindow):
 
         # Aviso de cierre de año pendiente (el sistema queda congelado en el 30-nov).
         self.aviso_cierre = AvisoCierrePendiente()
-        self.aviso_cierre.ir_al_cierre.connect(lambda: self.show_view("data"))
+        self.aviso_cierre.ir_al_cierre.connect(lambda: self.show_view("cierre"))
 
         # Layout principal
         main_layout.addWidget(top_bar)
@@ -171,6 +175,7 @@ class MainWindow(QMainWindow):
         self.btn_assistant.setObjectName("NavBarButton")
         self.btn_members.setObjectName("NavBarButton")
         self.btn_data.setObjectName("NavBarButton")
+        self.btn_cierre.setObjectName("NavBarButton")
 
 
     def _cambiar_anio_vista(self, anio):

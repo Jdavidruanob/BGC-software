@@ -20,6 +20,7 @@ from views.assistant_page import AssistantPage
 from views.members_page import MembersPage
 from views.data_page import DataPage
 from db.db_manager import DBManager
+from views.cierre_page import CierrePage
 from services.aporte_service import AporteService
 from services.retiro_service import RetiroService
 from services.devolucion_total_service import DevolucionTotalService
@@ -145,6 +146,11 @@ def main():
     window.add_view("assistant", assistant_page)
     window.add_view("members", MembersPage(db_manager, window))  # Se pasa db_manager y window para acceso a la ventana principal
     window.add_view("data", DataPage(db_manager))
+    cierre_page = CierrePage(db_manager)
+    cierre_page.on_cierre_aplicado = lambda: (
+        window.aviso_cierre.mostrar(db_manager.cierre_pendiente()),
+        db_manager.invalidate_members())
+    window.add_view("cierre", cierre_page)
 
     # La lista de socios se guarda unos segundos en memoria; al cambiar el año
     # contable que se consulta hay que olvidarla para que se recalcule.

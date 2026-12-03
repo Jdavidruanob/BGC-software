@@ -236,24 +236,6 @@ class DataPage(QWidget):
             f"QPushButton:hover{{background:#C77C02;}}"
         )
         btn_utilidades.clicked.connect(self._on_calcular_utilidades)
-        btn_caja_menor = QPushButton("Caja menor y balances")
-        btn_caja_menor.setCursor(Qt.PointingHandCursor)
-        btn_caja_menor.setStyleSheet(
-            "QPushButton{background:white;color:#92400E;font-size:15px;font-weight:bold;"
-            "padding:12px 22px;border-radius:8px;border:2px solid #D97706;}"
-            "QPushButton:hover{background:#FEF3C7;}"
-        )
-        btn_caja_menor.clicked.connect(lambda: self._on_caja_menor())
-        header.addWidget(btn_caja_menor)
-        btn_cierre = QPushButton("Cierre de año")
-        btn_cierre.setCursor(Qt.PointingHandCursor)
-        btn_cierre.setStyleSheet(
-            "QPushButton{background:#1a365d;color:white;font-size:15px;font-weight:bold;"
-            "padding:12px 22px;border-radius:8px;border:none;}"
-            "QPushButton:hover{background:#2a4a7d;}"
-        )
-        btn_cierre.clicked.connect(self._on_cierre)
-        header.addWidget(btn_cierre)
         header.addWidget(btn_utilidades)
         root.addLayout(header)
 
@@ -388,81 +370,6 @@ class DataPage(QWidget):
         root.addLayout(row3)
 
         self.scroll.setWidget(content)
-
-    def _on_cierre(self):
-        from config import fiscal_year_actual, hoy_efectivo
-        from views.widgets.cierre_anio_dialog import CierreAnioDialog
-
-        db = self.db_manager
-        # Año que se cierra: el que está pendiente; si no hay, el año contable en curso
-        # (en diciembre, el que acaba de terminar).
-        anio = db.cierre_pendiente() or int(fiscal_year_actual())
-        if hoy_efectivo().month == 12:
-            anio -= 1
-
-        def seguro(fn):
-            def envoltura(*a, **k):
-                try:
-                    return fn(*a, **k)
-                except Exception:
-                    db.conn.rollback()
-                    raise
-            return envoltura
-
-        from config import DATA_ROOT_FOLDER
-        from utils.cierre_documentos import carpeta_cierre, generar_documentos_cierre
-        carpeta = carpeta_cierre(DATA_ROOT_FOLDER, anio)
-
-        def generar(progreso):
-            generar_documentos_cierre(db, anio, carpeta, progreso)
-            return carpeta
-
-        def vista_previa():
-            """Muestra cómo termina el año y cómo empieza el siguiente; True si se aplicó."""
-            from views.widgets.vista_previa_cierre_dialog import VistaPreviaCierreDialog
-            datos = seguro(lambda: db.vista_previa_apertura(anio))()
-            dlg = VistaPreviaCierreDialog(datos, seguro(lambda: db.aplicar_cierre(anio)), parent=self)
-            dlg.exec()
-            return dlg.aplicado
-
-        dialogo = CierreAnioDialog(anio, seguro(lambda: db.revision_cierre(anio)),
-                                   lambda: self._on_caja_menor(anio),
-                                   seguro(lambda: db.confirmar_gastos_caja_menor(anio)),
-                                   seguro(generar), carpeta, vista_previa=vista_previa, parent=self)
-        dialogo.exec()
-        if dialogo.aplicado:
-            ventana = self.window()
-            if hasattr(ventana, "aviso_cierre"):
-                ventana.aviso_cierre.mostrar(db.cierre_pendiente())
-            self.refresh_view()
-
-    def _on_caja_menor(self, anio_inicial=None):
-        import os
-        from config import fiscal_year_actual, hoy_efectivo
-        from views.widgets.caja_menor_dialog import CajaMenorDialog
-        from utils.balances_familias import generar_balances
-
-        actual = int(fiscal_year_actual())
-        inicial = anio_inicial or (actual - 1 if hoy_efectivo().month == 12 else actual)
-        db = self.db_manager
-
-        def seguro(fn):
-            def envoltura(*a, **k):
-                try:
-                    return fn(*a, **k)
-                except Exception:
-                    db.conn.rollback()  # una consulta fallida deja la sesión abortada
-                    raise
-            return envoltura
-
-        def generar(anio, carpeta):
-            salida = os.path.join(carpeta, f"Balance Anual {anio}")
-            generar_balances(db, anio, salida)
-            db.conn.rollback()  # solo lecturas: no deja la transacción abierta
-            return salida
-
-        CajaMenorDialog(seguro(db.caja_menor), seguro(db.guardar_caja_menor), seguro(generar),
-                        [actual, actual - 1], inicial, parent=self).exec()
 
     def _on_calcular_utilidades(self):
         from config import fiscal_year_actual, hoy_efectivo
