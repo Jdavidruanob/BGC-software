@@ -148,12 +148,10 @@ def generar_balance_anual(familia, comunes, ruta):
         for c in range(COL_B, COL_J + 1):
             _bordear(ws, fila, fila, c, c, left=_FINO, right=_FINO, top=_FINO, bottom=_FINO)
 
-    l_int = r; linea(r, f"Total Intereses {int(d)} {MESES[int(m) - 1]} - {_anio_con_punto(a)}", comunes["total_intereses"]); r += 1
+    l_int = r; linea(r, f"Total Intereses {int(d)} {MESES[int(m) - 1]} - {_anio_con_punto(a)}", comunes["total_intereses"] + (comunes.get("ajuste") or 0)); r += 1
     l_sal = r; linea(r, "Salario Administrador por 12 meses", comunes["salario"]); r += 1
-    l_aj = None
-    if comunes.get("ajuste"):
-        l_aj = r; linea(r, "Ajuste de cierre (diferencia de caja)", comunes["ajuste"]); r += 1
-    formula = f"=H{l_int}-H{l_sal}" + (f"+H{l_aj}" if l_aj else "")
+    # El ajuste de cierre va implícito dentro del total de intereses (así la resta cuadra).
+    formula = f"=H{l_int}-H{l_sal}"
     linea(r, "Total Utilidades a entregar", formula, negrita=True); r += 2
     linea(r, f"Total aportes {int(d)} {MESES[int(m) - 1]} - {_anio_con_punto(a)}", comunes["total_aportes"]); r += 1
     linea(r, f"Saldo Créditos a {int(d)} {MESES[int(m) - 1]} - {_anio_con_punto(a)}", comunes["saldo_creditos"]); r += 1
