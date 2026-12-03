@@ -13,7 +13,7 @@ los gastos o aplica el cierre (que pide escribir CERRAR).
 
 import os
 
-from PySide6.QtCore import Qt, QDate, QUrl
+from PySide6.QtCore import QEventLoop, QDate, QThread, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QDateEdit, QFrame, QHBoxLayout, QHeaderView,
@@ -103,6 +103,25 @@ def _celda(tabla, fila, col, texto, derecha=False, negrita=False):
     tabla.setItem(fila, col, item)
 
 
+class _Trabajo(QThread):
+    """Corre una función larga fuera del hilo de la ventana para que no se congele.
+
+    `fn(progreso)` solo debe tocar la base de datos (nunca widgets); `progreso(texto,
+    fracción)` avisa el avance a la pantalla de carga mediante una señal.
+    """
+    progreso = Signal(str, float)
+
+    def __init__(self, fn):
+        super().__init__()
+        self._fn, self.resultado, self.error = fn, None, None
+
+    def run(self):
+        try:
+            self.resultado = self._fn(lambda t, f: self.progreso.emit(t, f))
+        except Exception as e:  # se relanza en el hilo de la ventana
+            self.error = e
+
+
 class CierrePage(QWidget):
     PASOS = ["Resumen", "Caja menor y gastos", "Estado de cuentas", "Documentos", "Nuevo año"]
 
@@ -156,6 +175,32 @@ class CierrePage(QWidget):
         except Exception:
             self.db_manager.conn.rollback()
             raise
+
+    def _ejecutar(self, titulo, fn):
+        """Ejecuta `fn(progreso)` en segundo plano con pantalla de carga; devuelve su resultado."""
+        carga = QProgressDialog("Preparando…", None, 0, 100, self)
+        carga.setWindowTitle(titulo)
+        carga.setWindowModality(Qt.WindowModal)
+        carga.setMinimumDuration(0)
+        carga.setMinimumWidth(420)
+        carga.setValue(0)
+        trabajo = _Trabajo(fn)
+        bucle = QEventLoop()
+
+        def avance(texto, fraccion):
+            carga.setLabelText(texto)
+            carga.setValue(int(fraccion * 100))
+
+        trabajo.progreso.connect(avance)
+        trabajo.finished.connect(bucle.quit)
+        trabajo.start()
+        bucle.exec()
+        trabajo.wait()
+        carga.close()
+        if trabajo.error:
+            self.db_manager.conn.rollback()
+            raise trabajo.error
+        return trabajo.resultado
 
     @staticmethod
     def _quitar(widget):
@@ -336,7 +381,7 @@ class CierrePage(QWidget):
         except Exception as e:
             show_error(self, "Error", f"No se pudo guardar: {e}")
             return False
-        self.refresh_view()
+        self.refresh_view(solo_caja_menor=True)
         return True
 
     def _guardar_saldo(self):
@@ -381,7 +426,7 @@ class CierrePage(QWidget):
         except Exception as e:
             show_error(self, "Error", f"No se pudo confirmar: {e}")
             return
-        self.refresh_view()
+        self.refresh_view(solo_caja_menor=True)
 
     # --- 3. Estado de cuentas (vista previa) ---------------------------
     def _armar_estado(self):
@@ -490,25 +535,13 @@ class CierrePage(QWidget):
         if show_info(self, "Documentos del cierre", f"Se generarán los documentos en:\n{self.carpeta}\n\n"
                      "¿Continuar?", ask_confirmation=True) != QMessageBox.Yes:
             return
-        carga = QProgressDialog("Preparando…", None, 0, 100, self)
-        carga.setWindowTitle("Generando documentos del cierre")
-        carga.setWindowModality(Qt.WindowModal)
-        carga.setMinimumDuration(0)
-        carga.setMinimumWidth(420)
-        carga.setValue(0)
-
-        def progreso(texto, fraccion):
-            carga.setLabelText(texto)
-            carga.setValue(int(fraccion * 100))
-            QApplication.processEvents()
-
         try:
-            self._seguro(generar_documentos_cierre, self.db_manager, self.anio, self.carpeta, progreso)
+            self._ejecutar("Generando documentos del cierre",
+                           lambda progreso: generar_documentos_cierre(
+                               self.db_manager, self.anio, self.carpeta, progreso))
         except Exception as e:
-            carga.close()
             show_error(self, "Error", f"No se pudieron generar los documentos: {e}")
             return
-        carga.close()
         show_success(self, "Cierre", f"Listo. Los documentos quedaron en:\n{self.carpeta}")
         self._pintar_documentos()
         self._pintar_menu()
@@ -600,7 +633,7 @@ class CierrePage(QWidget):
     def _aplicar(self):
         self.btn_aplicar.setEnabled(False)
         try:
-            self._seguro(self.db_manager.aplicar_cierre, self.anio)
+            self._ejecutar("Aplicando el cierre", lambda _progreso: self.db_manager.aplicar_cierre(self.anio))
         except Exception as e:
             show_error(self, "No se aplicó el cierre", f"No se hizo ningún cambio. Motivo: {e}")
             self.btn_aplicar.setEnabled(True)
@@ -622,24 +655,38 @@ class CierrePage(QWidget):
         for i, p in enumerate(self.PASOS):
             self.menu.item(i).setText(f"{'✅' if estados[i] else '⬜'}  {i + 1}. {p}")
 
-    def refresh_view(self):
-        """Recarga todos los pasos con los datos de la base (todo de solo lectura)."""
+    def refresh_view(self, solo_caja_menor=False):
+        """Recarga el cierre desde la base (solo lectura).
+
+        Carga completa: cada bloque se consulta UNA vez y se reparte entre los pasos (antes
+        se repetían y la ventana tardaba ~10 s sin responder). Con `solo_caja_menor` (después
+        de guardar un saldo o un gasto) solo se vuelve a leer la caja menor.
+        """
         db = self.db_manager
+        QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            pendiente = self._seguro(db.cierre_pendiente)
-            anio = pendiente or int(fiscal_year_actual())
-            if not pendiente and hoy_efectivo().month == 12:
-                anio -= 1
-            self.anio = anio
-            self._rev = self._seguro(db.revision_cierre, anio)
-            self._cm = self._seguro(db.caja_menor, anio)
-            self._estado = self._seguro(db.estado_de_cuentas, anio)
-            self._util = self._seguro(db.calcular_utilidades, anio)
-            self._prev = self._seguro(db.vista_previa_apertura, anio)
+            if not solo_caja_menor or self.anio is None:
+                pendiente = self._seguro(db.cierre_pendiente)
+                anio = pendiente or int(fiscal_year_actual())
+                if not pendiente and hoy_efectivo().month == 12:
+                    anio -= 1
+                self.anio = anio
+                QApplication.processEvents()
+                self._estado = self._seguro(db.estado_de_cuentas, anio)
+                QApplication.processEvents()
+                self._util = self._seguro(db.calcular_utilidades, anio)
+                QApplication.processEvents()
+            self._cm = self._seguro(db.caja_menor, self.anio)
+            QApplication.processEvents()
+            self._rev = self._seguro(db.revision_cierre, self.anio, self._cm, self._util, self._estado)
+            self._prev = self._seguro(db.vista_previa_apertura, self.anio, self._cm, self._util,
+                                      self._estado)
         except Exception as e:
             print(f"❌ Error cargando el cierre: {e}")
             show_error(self, "Cierre", "No se pudo cargar la información del cierre.")
             return
+        finally:
+            QApplication.restoreOverrideCursor()
         self.titulo.setText(f"Cierre de año {self.anio}")
         if self._rev["aplicado"]:
             txt, col = "APLICADO", VERDE
@@ -651,7 +698,8 @@ class CierrePage(QWidget):
         fila = self.menu.currentRow()
         self._pintar_resumen()
         self._pintar_caja_menor()
-        self._pintar_estado()
+        if not solo_caja_menor:
+            self._pintar_estado()
         self._pintar_documentos()
         self._pintar_nuevo_anio()
         self._pintar_menu()

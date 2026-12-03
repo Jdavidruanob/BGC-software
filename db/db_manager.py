@@ -597,20 +597,22 @@ class DBManager:
             self.conn.rollback()
             raise
 
-    def revision_cierre(self, anio):
+    def revision_cierre(self, anio, caja_menor=None, util=None, estado=None):
         """Lista de verificación para poder cerrar un año contable.
 
         Devuelve {anio, aplicado, checks: [{clave, titulo, ok, detalle}], listo}.
         Cada punto tiene que estar en verde para poder generar los documentos.
+        `caja_menor`, `util` y `estado` son opcionales: si el que llama ya los calculó,
+        se reutilizan en vez de volver a consultarlos (cada uno son varios viajes a la base).
         """
         anio = int(anio)
         cur = self.conn.cursor()
         cur.execute("SELECT key, value FROM config WHERE key IN (%s, %s)",
                     (f"cierre_aplicado_{anio}", f"caja_menor_gastos_confirmados_{anio}"))
         cfg = {r["key"]: r["value"] for r in cur.fetchall()}
-        caja_menor = self.caja_menor(anio)
-        util = self.calcular_utilidades(anio)
-        estado = self.estado_de_cuentas(anio)
+        caja_menor = caja_menor or self.caja_menor(anio)
+        util = util or self.calcular_utilidades(anio)
+        estado = estado or self.estado_de_cuentas(anio)
         d = lambda x: f"${x:,}".replace(",", ".")
         checks = []
 
@@ -653,7 +655,7 @@ class DBManager:
         finally:
             self.conn.rollback()
 
-    def vista_previa_apertura(self, anio):
+    def vista_previa_apertura(self, anio, caja_menor=None, util=None, estado=None):
         """Cómo termina `anio` y con qué cifras arranca el año siguiente (solo lectura).
 
         Las utilidades se pagan en efectivo y salen de caja: un pago por socio,
@@ -661,9 +663,9 @@ class DBManager:
         administración arranca con lo que sobró de la caja menor.
         """
         anio = int(anio)
-        util = self.calcular_utilidades(anio)
-        estado = self.estado_de_cuentas(anio)
-        cm = self.caja_menor(anio)
+        util = util or self.calcular_utilidades(anio)
+        estado = estado or self.estado_de_cuentas(anio)
+        cm = caja_menor or self.caja_menor(anio)
         cur = self.conn.cursor()
         cur.execute("SELECT key, value FROM config WHERE key IN ('total_admin', 'total_mora')")
         cfg = {r["key"]: int(r["value"] or 0) for r in cur.fetchall()}

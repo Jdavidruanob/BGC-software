@@ -19,7 +19,7 @@ def _nombre_archivo(texto):
     return re.sub(r'[\\/:*?"<>|]', "", texto).strip()
 
 
-def generar_balances(db, anio, salida, sin_pdf=False, caja_menor=None):
+def generar_balances(db, anio, salida, sin_pdf=False, caja_menor=None, progreso=None):
     """Escribe Excel/, PDF/ y el resumen en `salida`; devuelve un dict con los totales de control.
 
     `caja_menor` (opcional) reemplaza lo que `db.caja_menor(anio)` trae de la base.
@@ -76,7 +76,10 @@ def generar_balances(db, anio, salida, sin_pdf=False, caja_menor=None):
         grupos.setdefault(clave, {"titulo": titulo, "archivo": archivo, "socios": []})["socios"].append(item)
 
     informes = []
-    for clave, g in sorted(grupos.items(), key=lambda kv: (kv[0][0], kv[1]["archivo"].lower())):
+    ordenados = sorted(grupos.items(), key=lambda kv: (kv[0][0], kv[1]["archivo"].lower()))
+    for n, (clave, g) in enumerate(ordenados, start=1):
+        if progreso:
+            progreso(f"Balance {n} de {len(ordenados)}: {g['archivo']}", n / len(ordenados))
         g["socios"].sort(key=lambda x: x["_id"])
         nombre = _nombre_archivo(f"Balance Anual {anio} - {g['archivo']}") + ".xlsx"
         ruta = generar_balance_anual(g, comunes, os.path.join(carpeta_xlsx, nombre))

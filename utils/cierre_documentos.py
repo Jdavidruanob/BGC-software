@@ -36,7 +36,9 @@ def generar_documentos_cierre(db, anio, carpeta, progreso=None):
     db.conn.rollback()
 
     avisar("Generando el balance anual de cada familia…", 0.4)
-    resumen = generar_balances(db, anio, os.path.join(carpeta, "Balances anuales"))
+    resumen = generar_balances(
+        db, anio, os.path.join(carpeta, "Balances anuales"),
+        progreso=lambda texto, f: avisar(texto, 0.4 + 0.55 * f))
     db.conn.rollback()
 
     avisar("Listo.", 1.0)
