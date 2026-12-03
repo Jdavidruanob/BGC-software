@@ -236,6 +236,15 @@ class DataPage(QWidget):
             f"QPushButton:hover{{background:#C77C02;}}"
         )
         btn_utilidades.clicked.connect(self._on_calcular_utilidades)
+        btn_caja_menor = QPushButton("Caja menor y balances")
+        btn_caja_menor.setCursor(Qt.PointingHandCursor)
+        btn_caja_menor.setStyleSheet(
+            "QPushButton{background:white;color:#92400E;font-size:15px;font-weight:bold;"
+            "padding:12px 22px;border-radius:8px;border:2px solid #D97706;}"
+            "QPushButton:hover{background:#FEF3C7;}"
+        )
+        btn_caja_menor.clicked.connect(self._on_caja_menor)
+        header.addWidget(btn_caja_menor)
         header.addWidget(btn_utilidades)
         root.addLayout(header)
 
@@ -370,6 +379,35 @@ class DataPage(QWidget):
         root.addLayout(row3)
 
         self.scroll.setWidget(content)
+
+    def _on_caja_menor(self):
+        import os
+        from datetime import date
+        from config import fiscal_year_actual
+        from views.widgets.caja_menor_dialog import CajaMenorDialog
+        from utils.balances_familias import generar_balances
+
+        actual = int(fiscal_year_actual())
+        inicial = actual - 1 if date.today().month == 12 else actual
+        db = self.db_manager
+
+        def seguro(fn):
+            def envoltura(*a, **k):
+                try:
+                    return fn(*a, **k)
+                except Exception:
+                    db.conn.rollback()  # una consulta fallida deja la sesión abortada
+                    raise
+            return envoltura
+
+        def generar(anio, carpeta):
+            salida = os.path.join(carpeta, f"Balance Anual {anio}")
+            generar_balances(db, anio, salida)
+            db.conn.rollback()  # solo lecturas: no deja la transacción abierta
+            return salida
+
+        CajaMenorDialog(seguro(db.caja_menor), seguro(db.guardar_caja_menor), seguro(generar),
+                        [actual, actual - 1], inicial, parent=self).exec()
 
     def _on_calcular_utilidades(self):
         from datetime import date

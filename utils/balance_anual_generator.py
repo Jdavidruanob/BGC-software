@@ -161,8 +161,13 @@ def generar_balance_anual(familia, comunes, ruta):
     cm = comunes.get("caja_menor") or {}
     hay = bool(cm)
     anio_ant = int(anio) - 1
-    l_ant = r; linea(r, f"Saldo Caja Menor {anio_ant}", cm.get("saldo_anterior"), entrada=not hay); r += 1
-    l_ing = r; linea(r, f"Más Ingresos Caja Menor año {anio}", cm.get("ingresos"), entrada=not hay); r += 1
+    completo = cm.get("completo", hay)
+    l_ant = r; linea(r, f"Saldo Caja Menor {anio_ant}", cm.get("saldo_anterior"), entrada=not completo); r += 1
+    if "ingresos_papeleria" in cm:
+        linea(r, f"Más Papelería cobrada año {anio}", cm["ingresos_papeleria"]); r += 1
+        l_ing = r; linea(r, f"Más Intereses por mora cobrados año {anio}", cm["ingresos_mora"]); r += 1
+    else:
+        l_ing = r; linea(r, f"Más Ingresos Caja Menor año {anio}", cm.get("ingresos"), entrada=not hay); r += 1
     l_tot = r; linea(r, f"Total Caja Menor a {MESES[int(m) - 1]} {anio}", f"=SUM(H{l_ant}:H{l_ing})", negrita=True); r += 2
     _celda(ws, f"B{r}", f"GASTOS AÑO {anio}", _fuente(11, True), alinear="left", rango=f"B{r}:J{r}")
     _bordear(ws, r, r, COL_B, COL_J, left=_FINO, right=_FINO, top=_FINO, bottom=_FINO)
@@ -172,15 +177,15 @@ def generar_balance_anual(familia, comunes, ruta):
     g0 = r
     for i in range(filas_g):
         concepto, valor = gastos[i] if i < len(gastos) else ("", None)
-        linea(r, concepto or None, valor, entrada=not gastos)
-        if not gastos and i == 0:
+        linea(r, concepto or None, valor, entrada=not hay and not gastos)
+        if not gastos and not hay and i == 0:
             ws[f"B{r}"].value = "(concepto del gasto)"
         r += 1
     g1 = r - 1
     l_tg = r; linea(r, f"TOTAL GASTOS AÑO {anio}", f"=SUM(H{g0}:H{g1})", negrita=True); r += 1
     linea(r, f"Saldo Caja Menor a {MESES[int(m) - 1]} {anio}", f"=H{l_tot}-H{l_tg}", negrita=True); r += 1
-    if not hay:
-        _celda(ws, f"B{r}", "Las celdas amarillas (caja menor y gastos) las completa el tesorero: no están en el sistema.",
+    if not completo:
+        _celda(ws, f"B{r}", "Las celdas amarillas (caja menor y gastos) las completa el tesorero: falta el saldo inicial en el sistema.",
                _fuente(9, cursiva=True), alinear="left", rango=f"B{r}:J{r}")
         r += 1
 

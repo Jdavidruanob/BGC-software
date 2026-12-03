@@ -467,6 +467,86 @@ class DBManager:
         filas = sorted(por_socio.values(), key=lambda f: f["id"])
         return {"anio": anio, "inicio": inicio, "fin": fin, "socios": filas}
 
+    def caja_menor(self, anio=None):
+        """Caja menor de un año fiscal: lo que producen papelería y mora, menos los gastos.
+
+        - `saldo_anterior`: lo que quedó al cierre del año anterior. Se guarda en
+          config (`caja_menor_saldo_inicial_<año>`); si ese año no lo tiene, se
+          arrastra el cierre del año anterior; `None` si no hay de dónde sacarlo.
+        - `ingresos_papeleria` / `ingresos_mora`: cobrados en los recibos del año
+          (la mora incluye `mora_inicial_<año>_socio_<id>`).
+        - `gastos`: lista de {fecha, motivo, valor} guardada en config
+          (`caja_menor_gastos_<año>`, JSON). Se lleva aparte de la caja de los socios.
+        """
+        import json
+        from config import fiscal_year_bounds, fiscal_year_actual
+        anio = int(anio or fiscal_year_actual())
+        cur = self.conn.cursor()
+
+        def valor(clave):
+            cur.execute("SELECT value FROM config WHERE key = %s", (clave,))
+            r = cur.fetchone()
+            return r["value"] if r else None
+
+        def del_anio(a):
+            inicio, fin = fiscal_year_bounds(a)
+            cur.execute(
+                f"SELECT COALESCE(SUM(d.papeleria),0) AS pap, COALESCE(SUM(d.abono_mora),0) AS mora "
+                f"FROM detalle_recibo d JOIN recibos r ON r.id = d.recibo_id "
+                f"WHERE {self._FECHA_RECIBO_SQL} BETWEEN %s AND %s", (inicio, fin))
+            r = cur.fetchone()
+            cur.execute("SELECT COALESCE(SUM(value::int),0) AS t FROM config WHERE key LIKE %s",
+                        (f"mora\\_inicial\\_{a}\\_socio\\_%",))
+            base = int(cur.fetchone()["t"] or 0)
+            gastos = json.loads(valor(f"caja_menor_gastos_{a}") or "[]")
+            return int(r["pap"] or 0), int(r["mora"] or 0) + base, gastos
+
+        def saldo_inicial(a, profundidad=0):
+            fijo = valor(f"caja_menor_saldo_inicial_{a}")
+            if fijo is not None:
+                return int(fijo)
+            if profundidad >= 5:
+                return None
+            ant = saldo_inicial(a - 1, profundidad + 1)
+            if ant is None:
+                return None
+            pap, mora, gastos = del_anio(a - 1)
+            return ant + pap + mora - sum(int(g["valor"]) for g in gastos)
+
+        pap, mora, gastos = del_anio(anio)
+        anterior = saldo_inicial(anio)
+        total_gastos = sum(int(g["valor"]) for g in gastos)
+        gastos = sorted(gastos, key=lambda g: g.get("fecha", ""))
+        return {
+            "anio": anio, "saldo_anterior": anterior,
+            "ingresos_papeleria": pap, "ingresos_mora": mora,
+            "ingresos": pap + mora, "gastos": gastos, "total_gastos": total_gastos,
+            "saldo": (anterior or 0) + pap + mora - total_gastos,
+        }
+
+    def guardar_caja_menor(self, anio, saldo_anterior=None, gastos=None):
+        """Guarda el saldo inicial y/o la lista de gastos de la caja menor de un año."""
+        import json
+        cur = self.conn.cursor()
+        try:
+            for clave, valor in (
+                (f"caja_menor_saldo_inicial_{int(anio)}",
+                 None if saldo_anterior is None else str(int(saldo_anterior))),
+                (f"caja_menor_gastos_{int(anio)}",
+                 None if gastos is None else json.dumps(
+                     [{"fecha": g["fecha"], "motivo": g["motivo"], "valor": int(g["valor"])}
+                      for g in gastos], ensure_ascii=False)),
+            ):
+                if valor is None:
+                    continue
+                cur.execute(
+                    "INSERT INTO config (key, value) VALUES (%s, %s) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (clave, valor))
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+
     def _saldos_al_cierre(self, cur, fin):
         """Saldo de aportes de cada socio a la fecha `fin` ('YYYY-MM-DD').
 
