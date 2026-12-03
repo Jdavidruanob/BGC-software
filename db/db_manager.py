@@ -371,6 +371,9 @@ class DBManager:
         adm = cur.fetchone()
         papeleria_total = int(adm["pap"] or 0)
         mora_total = int(adm["mora"] or 0)
+        cur.execute("SELECT COALESCE(SUM(value::int),0) AS t FROM config "
+                    "WHERE key LIKE %s", (f"mora\\_inicial\\_{int(inicio[:4]) + 1}\\_socio\\_%",))
+        mora_total += int(cur.fetchone()["t"] or 0)
         cur.execute(
             "SELECT COALESCE(SUM(dr.monto),0) AS t FROM detalle_recibo dr "
             "JOIN recibos r ON r.id = dr.recibo_id "
@@ -441,6 +444,26 @@ class DBManager:
                 "mora": 0, "papeleria": [0] * 12})
             fila["mora"] += int(r["mora"] or 0)
             fila["papeleria"][indice[r["mes"]]] += int(r["pap"] or 0)
+        # Mora anterior a los recibos (`mora_inicial_<año>_socio_<id>` en config): la mora
+        # empezó a cobrarse este año, así que cuenta como mora del año del socio.
+        cur.execute("SELECT key, value FROM config WHERE key LIKE %s",
+                    (f"mora\\_inicial\\_{anio}\\_socio\\_%",))
+        iniciales = {int(r["key"].rsplit("_", 1)[1]): int(r["value"] or 0)
+                     for r in cur.fetchall()}
+        # Todos los socios con cifras en el estado de cuentas salen en la hoja,
+        # aunque no hayan pagado papelería ni mora este año.
+        for e in self.estado_de_cuentas(anio)["socios"]:
+            por_socio.setdefault(e["id"], {"id": e["id"], "nombre": e["nombre"],
+                                           "mora": 0, "papeleria": [0] * 12})
+        for sid, base in iniciales.items():
+            if sid not in por_socio:
+                cur.execute("SELECT nombres, apellidos FROM socios WHERE id = %s", (sid,))
+                r = cur.fetchone()
+                if not r:
+                    continue
+                por_socio[sid] = {"id": sid, "mora": 0, "papeleria": [0] * 12,
+                                  "nombre": f"{r['apellidos']} {r['nombres']}".strip().upper()}
+            por_socio[sid]["mora"] += base
         filas = sorted(por_socio.values(), key=lambda f: f["id"])
         return {"anio": anio, "inicio": inicio, "fin": fin, "socios": filas}
 
