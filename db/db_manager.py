@@ -409,6 +409,41 @@ class DBManager:
         "to_char(r.fecha, 'YYYY-MM-DD'))"
     )
 
+    def administracion_del_anio(self, anio=None):
+        """Datos del Excel «Cálculo Mora y Administración» de un año fiscal.
+
+        Todo sale de los recibos del año (fecha local del libro auxiliar, igual
+        que `dashboard_charts`): por socio, la mora cobrada en el año y la
+        papelería cobrada mes a mes (de diciembre a noviembre).
+        """
+        from config import fiscal_year_bounds, fiscal_year_actual
+        anio = int(anio or fiscal_year_actual())
+        inicio, fin = fiscal_year_bounds(anio)
+        cur = self.conn.cursor()
+        cur.execute(
+            f"SELECT s.id, s.nombres, s.apellidos, "
+            f"       substr({self._FECHA_RECIBO_SQL}, 1, 7) AS mes, "
+            f"       COALESCE(SUM(d.papeleria),0) AS pap, "
+            f"       COALESCE(SUM(d.abono_mora),0) AS mora "
+            f"FROM detalle_recibo d JOIN recibos r ON r.id = d.recibo_id "
+            f"JOIN socios s ON s.id = r.socio_id "
+            f"WHERE {self._FECHA_RECIBO_SQL} BETWEEN %s AND %s "
+            f"GROUP BY s.id, s.nombres, s.apellidos, mes", (inicio, fin))
+        meses_fiscales = [(anio - 1, 12)] + [(anio, m) for m in range(1, 12)]
+        indice = {f"{a}-{m:02d}": i for i, (a, m) in enumerate(meses_fiscales)}
+        por_socio = {}
+        for r in cur.fetchall():
+            if not (r["pap"] or r["mora"]):
+                continue
+            fila = por_socio.setdefault(r["id"], {
+                "id": r["id"],
+                "nombre": f"{r['apellidos']} {r['nombres']}".strip().upper(),
+                "mora": 0, "papeleria": [0] * 12})
+            fila["mora"] += int(r["mora"] or 0)
+            fila["papeleria"][indice[r["mes"]]] += int(r["pap"] or 0)
+        filas = sorted(por_socio.values(), key=lambda f: f["id"])
+        return {"anio": anio, "inicio": inicio, "fin": fin, "socios": filas}
+
     def _saldos_al_cierre(self, cur, fin):
         """Saldo de aportes de cada socio a la fecha `fin` ('YYYY-MM-DD').
 
