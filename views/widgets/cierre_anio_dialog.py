@@ -1,22 +1,30 @@
-from PySide6.QtCore import Qt
+import os
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame, QMessageBox,
+    QApplication, QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
+    QMessageBox, QProgressDialog,
 )
 
-from utils.message_boxes import show_error, show_info
+from utils.message_boxes import show_error, show_info, show_success
 
 
 class CierreAnioDialog(QDialog):
     """Lista de verificación del cierre de un año contable.
 
     `revisar()` devuelve `DBManager.revision_cierre`; `abrir_caja_menor()` abre la
-    pantalla de gastos; `confirmar_gastos()` deja constancia de que ya están todos.
+    pantalla de gastos; `confirmar_gastos()` deja constancia de que ya están todos;
+    `generar(progreso)` crea los documentos y devuelve la carpeta donde quedaron;
+    `carpeta` es esa carpeta (fija por año), para poder abrirla si ya existe.
     """
 
-    def __init__(self, anio, revisar, abrir_caja_menor, confirmar_gastos, parent=None):
+    def __init__(self, anio, revisar, abrir_caja_menor, confirmar_gastos, generar, carpeta,
+                 parent=None):
         super().__init__(parent)
         self._anio = anio
         self._revisar, self._abrir, self._confirmar = revisar, abrir_caja_menor, confirmar_gastos
+        self._generar, self._carpeta = generar, carpeta
         self.setWindowTitle(f"Cierre de año {anio}")
         self.setModal(True)
         self.setMinimumSize(680, 480)
@@ -54,6 +62,20 @@ class CierreAnioDialog(QDialog):
         pie.addStretch()
         pie.addWidget(btn_cerrar)
         lay.addLayout(pie)
+
+        docs = QHBoxLayout()
+        self.btn_generar = QPushButton("Generar documentos del cierre")
+        self.btn_generar.setStyleSheet(
+            "QPushButton{background:#D97706;color:white;font-weight:bold;padding:10px 20px;"
+            "border-radius:8px;border:none;}QPushButton:hover{background:#C77C02;}"
+            "QPushButton:disabled{background:#D1D5DB;color:#6B7280;}")
+        self.btn_generar.clicked.connect(self._on_generar)
+        self.btn_carpeta = QPushButton("Abrir carpeta de documentos")
+        self.btn_carpeta.clicked.connect(self._abrir_carpeta)
+        docs.addWidget(self.btn_generar)
+        docs.addWidget(self.btn_carpeta)
+        docs.addStretch()
+        lay.insertLayout(lay.count() - 1, docs)
         self._refrescar()
 
     def _refrescar(self):
@@ -88,6 +110,8 @@ class CierreAnioDialog(QDialog):
             self._lista.addWidget(marco)
         gastos_ok = next(c["ok"] for c in r["checks"] if c["clave"] == "gastos")
         self.btn_confirmar.setEnabled(not gastos_ok)
+        self.btn_generar.setEnabled(r["listo"] and not r["aplicado"])
+        self.btn_carpeta.setVisible(os.path.isdir(self._carpeta))
         if r["aplicado"]:
             self._estado.setText("Este cierre ya fue aplicado.")
         elif r["listo"]:
@@ -110,3 +134,34 @@ class CierreAnioDialog(QDialog):
             show_error(self, "Error", f"No se pudo confirmar: {e}")
             return
         self._refrescar()
+
+    def _on_generar(self):
+        if show_info(self, "Documentos del cierre",
+                     f"Se van a generar el estado de cuentas, la hoja de administración y los "
+                     f"balances de cada familia en:\n{self._carpeta}\n\n"
+                     f"Si ya existen, se reemplazan. ¿Continuar?", ask_confirmation=True) != QMessageBox.Yes:
+            return
+        carga = QProgressDialog("Preparando…", None, 0, 100, self)
+        carga.setWindowTitle("Generando documentos del cierre")
+        carga.setWindowModality(Qt.WindowModal)
+        carga.setMinimumDuration(0)
+        carga.setMinimumWidth(420)
+        carga.setValue(0)
+
+        def progreso(texto, fraccion):
+            carga.setLabelText(texto)
+            carga.setValue(int(fraccion * 100))
+            QApplication.processEvents()
+
+        try:
+            carpeta = self._generar(progreso)
+        except Exception as e:
+            carga.close()
+            show_error(self, "Error", f"No se pudieron generar los documentos: {e}")
+            return
+        carga.close()
+        show_success(self, "Cierre", f"Listo. Los documentos quedaron en:\n{carpeta}")
+        self._refrescar()
+
+    def _abrir_carpeta(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self._carpeta))

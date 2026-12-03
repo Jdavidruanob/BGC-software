@@ -409,10 +409,18 @@ class DataPage(QWidget):
                     raise
             return envoltura
 
+        from config import DATA_ROOT_FOLDER
+        from utils.cierre_documentos import carpeta_cierre, generar_documentos_cierre
+        carpeta = carpeta_cierre(DATA_ROOT_FOLDER, anio)
+
+        def generar(progreso):
+            generar_documentos_cierre(db, anio, carpeta, progreso)
+            return carpeta
+
         CierreAnioDialog(anio, seguro(lambda: db.revision_cierre(anio)),
                          lambda: self._on_caja_menor(anio),
                          seguro(lambda: db.confirmar_gastos_caja_menor(anio)),
-                         parent=self).exec()
+                         seguro(generar), carpeta, parent=self).exec()
 
     def _on_caja_menor(self, anio_inicial=None):
         import os
