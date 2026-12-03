@@ -798,8 +798,8 @@ class HomePage(QWidget):
         self.rb_simulada = QRadioButton("Modo Simulación")
         
         # Verificar estado actual para marcar el correcto
-        from datetime import date
-        if get_hoy() != date.today():
+        from config import hoy_efectivo
+        if get_hoy() != hoy_efectivo():
             self.rb_simulada.setChecked(True)
             mostrar_selector = True
         else:

@@ -377,7 +377,7 @@ class DBManager:
         cur.execute(
             "SELECT COALESCE(SUM(dr.monto),0) AS t FROM detalle_recibo dr "
             "JOIN recibos r ON r.id = dr.recibo_id "
-            "WHERE dr.tipo_operacion = 'aporte' AND r.fecha::date BETWEEN %s AND %s",
+            f"WHERE dr.tipo_operacion = 'aporte' AND {self._FECHA_RECIBO_SQL} BETWEEN %s AND %s",
             (inicio, fin))
         aportes_total = int(cur.fetchone()["t"] or 0)
 
@@ -542,10 +542,108 @@ class DBManager:
                 cur.execute(
                     "INSERT INTO config (key, value) VALUES (%s, %s) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (clave, valor))
+            if gastos is not None:  # cambiaron los gastos: hay que volver a confirmarlos
+                cur.execute("DELETE FROM config WHERE key = %s",
+                            (f"caja_menor_gastos_confirmados_{int(anio)}",))
             self.conn.commit()
         except Exception:
             self.conn.rollback()
             raise
+
+    # Primer año contable que se cierra con la pantalla «Cierre de año». Los
+    # anteriores se cerraron a mano y no se vuelven a pedir.
+    PRIMER_CIERRE = 2026
+
+    def cierre_pendiente(self):
+        """Año contable ya terminado cuyo cierre no se ha aplicado (o None).
+
+        Mientras haya uno, el sistema queda congelado en el 30 de noviembre de ese
+        año (`config.set_fecha_tope`): lo que se registre cuenta como de ese año.
+        El cierre se marca aplicado con `cierre_aplicado_<año>` en config.
+        """
+        from datetime import date
+        from config import fiscal_year_bounds
+        hoy = date.today().strftime("%Y-%m-%d")  # reloj real, sin el tope
+        cur = self.conn.cursor()
+        try:
+            for anio in range(self.PRIMER_CIERRE, date.today().year + 2):
+                if fiscal_year_bounds(anio)[1] >= hoy:
+                    break  # ese año todavía no termina
+                cur.execute("SELECT 1 FROM config WHERE key = %s", (f"cierre_aplicado_{anio}",))
+                if not cur.fetchone():
+                    return anio
+            return None
+        finally:
+            self.conn.rollback()  # solo lectura: no dejar la transacción abierta
+
+    def actualizar_tope_de_cierre(self):
+        """Pone o quita la fecha tope según haya un cierre pendiente; devuelve el año."""
+        from datetime import date
+        import config
+        anio = self.cierre_pendiente()
+        config.set_fecha_tope(date(anio, 11, 30) if anio else None)
+        return anio
+
+    def confirmar_gastos_caja_menor(self, anio):
+        """Deja constancia de que los gastos de caja menor del año ya están completos."""
+        cur = self.conn.cursor()
+        try:
+            cur.execute(
+                "INSERT INTO config (key, value) VALUES (%s, '1') "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (f"caja_menor_gastos_confirmados_{int(anio)}",))
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+
+    def revision_cierre(self, anio):
+        """Lista de verificación para poder cerrar un año contable.
+
+        Devuelve {anio, aplicado, checks: [{clave, titulo, ok, detalle}], listo}.
+        Cada punto tiene que estar en verde para poder generar los documentos.
+        """
+        anio = int(anio)
+        cur = self.conn.cursor()
+        cur.execute("SELECT key, value FROM config WHERE key IN (%s, %s)",
+                    (f"cierre_aplicado_{anio}", f"caja_menor_gastos_confirmados_{anio}"))
+        cfg = {r["key"]: r["value"] for r in cur.fetchall()}
+        caja_menor = self.caja_menor(anio)
+        util = self.calcular_utilidades(anio)
+        estado = self.estado_de_cuentas(anio)
+        d = lambda x: f"${x:,}".replace(",", ".")
+        checks = []
+
+        ant = caja_menor["saldo_anterior"]
+        checks.append({
+            "clave": "saldo_caja_menor", "titulo": f"Saldo de la caja menor al cierre de {anio - 1}",
+            "ok": ant is not None,
+            "detalle": d(ant) if ant is not None else "Falta: escríbelo en «Caja menor»."})
+
+        n = util["pagos_salario"]
+        checks.append({
+            "clave": "salarios", "titulo": "12 pagos de salario en el libro auxiliar",
+            "ok": n == 12, "detalle": f"{n} pagos ({d(util['salarios'])})"})
+
+        a_repartir = util["intereses"] - util["salarios"] + util["ajuste"]
+        saldo_creditos = sum(f["saldo_credito"] for f in estado["socios"])
+        diferencia = (util["total_aportes"] - saldo_creditos) - (estado["caja"] - a_repartir)
+        checks.append({
+            "clave": "cuadre", "titulo": "Cuadre de caja (aportes − créditos = libro auxiliar)",
+            "ok": diferencia == 0,
+            "detalle": "Cuadra exacto." if diferencia == 0 else f"Diferencia de {d(diferencia)}."})
+
+        gastos = caja_menor["gastos"]
+        confirmado = cfg.get(f"caja_menor_gastos_confirmados_{anio}") == "1"
+        checks.append({
+            "clave": "gastos", "titulo": "Gastos de la caja menor confirmados",
+            "ok": confirmado,
+            "detalle": (f"{len(gastos)} gastos por {d(caja_menor['total_gastos'])}"
+                        if confirmado else "Pendiente: agrégalos y confirma que no hay más.")})
+
+        self.conn.rollback()
+        return {"anio": anio, "aplicado": f"cierre_aplicado_{anio}" in cfg,
+                "checks": checks, "listo": all(c["ok"] for c in checks)}
 
     def _saldos_al_cierre(self, cur, fin):
         """Saldo de aportes de cada socio a la fecha `fin` ('YYYY-MM-DD').
@@ -627,11 +725,11 @@ class DBManager:
         el año en curso no hay movimientos posteriores al cierre, así que da lo
         mismo que antes.
         """
-        from config import fiscal_year_bounds, fiscal_year_actual
+        from config import fiscal_year_bounds, fiscal_year_actual, hoy_efectivo
         from datetime import date
         anio = str(anio or fiscal_year_actual())
         inicio, fin = fiscal_year_bounds(anio)
-        cerrado = date.today().strftime("%Y-%m-%d") > fin
+        cerrado = hoy_efectivo().strftime("%Y-%m-%d") > fin
         cur = self.conn.cursor()
 
         cur.execute("""
@@ -645,7 +743,7 @@ class DBManager:
         intereses_abonos = int(cur.fetchone()["t"] or 0)
         intereses += intereses_abonos
         salarios, pagos_salario = self._salarios_del_anio(
-            cur, inicio, fin if cerrado else date.today().strftime("%Y-%m-%d"))
+            cur, inicio, fin if cerrado else hoy_efectivo().strftime("%Y-%m-%d"))
 
         socios = self._saldos_al_cierre(cur, fin)
         for s in socios:
@@ -708,11 +806,11 @@ class DBManager:
         que el Excel lo diga, en vez de dar una cifra que parece exacta.
         """
         import unicodedata
-        from config import fiscal_year_bounds, fiscal_year_actual
+        from config import fiscal_year_bounds, fiscal_year_actual, hoy_efectivo
         from datetime import date
         anio = str(anio or fiscal_year_actual())
         inicio, fin = fiscal_year_bounds(anio)
-        hoy = date.today().strftime("%Y-%m-%d")
+        hoy = hoy_efectivo().strftime("%Y-%m-%d")
         cerrado = hoy > fin
         corte = fin if cerrado else hoy
         cur = self.conn.cursor()

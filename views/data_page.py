@@ -243,8 +243,17 @@ class DataPage(QWidget):
             "padding:12px 22px;border-radius:8px;border:2px solid #D97706;}"
             "QPushButton:hover{background:#FEF3C7;}"
         )
-        btn_caja_menor.clicked.connect(self._on_caja_menor)
+        btn_caja_menor.clicked.connect(lambda: self._on_caja_menor())
         header.addWidget(btn_caja_menor)
+        btn_cierre = QPushButton("Cierre de año")
+        btn_cierre.setCursor(Qt.PointingHandCursor)
+        btn_cierre.setStyleSheet(
+            "QPushButton{background:#1a365d;color:white;font-size:15px;font-weight:bold;"
+            "padding:12px 22px;border-radius:8px;border:none;}"
+            "QPushButton:hover{background:#2a4a7d;}"
+        )
+        btn_cierre.clicked.connect(self._on_cierre)
+        header.addWidget(btn_cierre)
         header.addWidget(btn_utilidades)
         root.addLayout(header)
 
@@ -380,15 +389,39 @@ class DataPage(QWidget):
 
         self.scroll.setWidget(content)
 
-    def _on_caja_menor(self):
+    def _on_cierre(self):
+        from config import fiscal_year_actual, hoy_efectivo
+        from views.widgets.cierre_anio_dialog import CierreAnioDialog
+
+        db = self.db_manager
+        # Año que se cierra: el que está pendiente; si no hay, el año contable en curso
+        # (en diciembre, el que acaba de terminar).
+        anio = db.cierre_pendiente() or int(fiscal_year_actual())
+        if hoy_efectivo().month == 12:
+            anio -= 1
+
+        def seguro(fn):
+            def envoltura(*a, **k):
+                try:
+                    return fn(*a, **k)
+                except Exception:
+                    db.conn.rollback()
+                    raise
+            return envoltura
+
+        CierreAnioDialog(anio, seguro(lambda: db.revision_cierre(anio)),
+                         lambda: self._on_caja_menor(anio),
+                         seguro(lambda: db.confirmar_gastos_caja_menor(anio)),
+                         parent=self).exec()
+
+    def _on_caja_menor(self, anio_inicial=None):
         import os
-        from datetime import date
-        from config import fiscal_year_actual
+        from config import fiscal_year_actual, hoy_efectivo
         from views.widgets.caja_menor_dialog import CajaMenorDialog
         from utils.balances_familias import generar_balances
 
         actual = int(fiscal_year_actual())
-        inicial = actual - 1 if date.today().month == 12 else actual
+        inicial = anio_inicial or (actual - 1 if hoy_efectivo().month == 12 else actual)
         db = self.db_manager
 
         def seguro(fn):
@@ -410,13 +443,12 @@ class DataPage(QWidget):
                         [actual, actual - 1], inicial, parent=self).exec()
 
     def _on_calcular_utilidades(self):
-        from datetime import date
-        from config import fiscal_year_actual
+        from config import fiscal_year_actual, hoy_efectivo
 
         actual = int(fiscal_year_actual())
         # Del 1 al 31 de diciembre arranca el año fiscal nuevo (casi sin datos);
         # lo que se quiere ver entonces es el que acaba de cerrar.
-        inicial = actual - 1 if date.today().month == 12 else actual
+        inicial = actual - 1 if hoy_efectivo().month == 12 else actual
         if viendo_anio_pasado() and int(get_anio_vista()) in (actual, actual - 1):
             inicial = int(get_anio_vista())  # el que se está consultando
 

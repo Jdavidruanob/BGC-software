@@ -124,3 +124,42 @@ class AvisoAnioPasado(QWidget):
         )
         self.boton.setText(f"Volver a {actual}")
         self.show()
+
+
+class AvisoCierrePendiente(QWidget):
+    """Franja roja mientras un año contable terminó y su cierre no se ha aplicado."""
+
+    ir_al_cierre = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("AvisoCierrePendiente")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "#AvisoCierrePendiente{background:#fee2e2;border-bottom:1px solid #dc2626;}"
+            "#AvisoCierrePendiente QLabel{color:#991b1b;font-size:15px;background:transparent;}"
+            "#AvisoCierrePendiente QPushButton{background:#991b1b;color:white;font-size:14px;"
+            "font-weight:bold;border-radius:6px;padding:6px 14px;}"
+        )
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(24, 8, 24, 8)
+        self.texto = QLabel()
+        self.texto.setWordWrap(True)
+        layout.addWidget(self.texto, 1)
+        self.boton = QPushButton("Ir a Cierre de año")
+        self.boton.setCursor(Qt.PointingHandCursor)
+        self.boton.clicked.connect(self.ir_al_cierre.emit)
+        layout.addWidget(self.boton)
+        self.hide()
+
+    def mostrar(self, anio) -> None:
+        """Muestra el aviso para `anio`, o lo oculta si no hay cierre pendiente (None)."""
+        if not anio:
+            self.hide()
+            return
+        self.texto.setText(
+            f"🔒  <b>Cierre de {anio} pendiente.</b> El sistema sigue en {anio}: todo lo que "
+            f"registres queda con fecha 30 de noviembre de {anio}. Si el recibo es del año "
+            f"nuevo, haz primero el cierre."
+        )
+        self.show()

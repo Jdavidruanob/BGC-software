@@ -15,7 +15,7 @@ from config import load_styles, load_svg_icon, load_svg_icon_tinted, PRIMARY_COL
 from version import APP_VERSION
 from views.widgets.update_banner import UpdateBanner
 from views.widgets.env_banner import EnvBanner
-from views.widgets.anio_contable import SelectorAnioContable, AvisoAnioPasado
+from views.widgets.anio_contable import SelectorAnioContable, AvisoAnioPasado, AvisoCierrePendiente
 from config import set_anio_vista, fiscal_year_actual
 from utils.message_boxes import show_warning
 import entorno
@@ -134,8 +134,13 @@ class MainWindow(QMainWindow):
         self.aviso_anio = AvisoAnioPasado()
         self.aviso_anio.volver.connect(lambda: self._cambiar_anio_vista(fiscal_year_actual()))
 
+        # Aviso de cierre de año pendiente (el sistema queda congelado en el 30-nov).
+        self.aviso_cierre = AvisoCierrePendiente()
+        self.aviso_cierre.ir_al_cierre.connect(lambda: self.show_view("data"))
+
         # Layout principal
         main_layout.addWidget(top_bar)
+        main_layout.addWidget(self.aviso_cierre)
         main_layout.addWidget(self.aviso_anio)
         main_layout.addWidget(self.env_banner)
         main_layout.addWidget(self.update_banner)

@@ -16,14 +16,35 @@ from datetime import date, datetime, timedelta
 # Variable interna (Privada) para almacenar la fecha simulada
 _FECHA_SIMULADA = None 
 
+# Fecha tope: mientras el cierre de un año contable está pendiente, el sistema
+# queda "congelado" en el 30 de noviembre de ese año (ver DBManager.cierre_pendiente).
+_FECHA_TOPE = None
+
+
+def set_fecha_tope(fecha):
+    """Congela el sistema en `fecha` (date) hasta que se aplique el cierre; None lo libera."""
+    global _FECHA_TOPE
+    _FECHA_TOPE = fecha
+
+
+def get_fecha_tope():
+    return _FECHA_TOPE
+
+
+def hoy_efectivo():
+    """Hoy según el reloj, sin pasar de la fecha tope del cierre (ignora la simulación)."""
+    hoy = date.today()
+    return min(hoy, _FECHA_TOPE) if _FECHA_TOPE else hoy
+
+
 def get_hoy():
     """
     Retorna la fecha actual del sistema O la fecha simulada si se configuró.
     Usa esta función en lugar de date.today() en toda la app.
+    Con un cierre de año pendiente nunca pasa de la fecha tope (30 de nov).
     """
-    if _FECHA_SIMULADA:
-        return _FECHA_SIMULADA
-    return date.today()
+    base = _FECHA_SIMULADA or date.today()
+    return min(base, _FECHA_TOPE) if _FECHA_TOPE else base
 
 def get_hoy_str():
     """Retorna la fecha actual en formato string 'YYYY-MM-DD'."""
@@ -128,7 +149,7 @@ def fiscal_year_actual(hoy=None):
     `FISCAL_YEAR` se fija una sola vez al abrir la app; si queda abierta de un
     30 de noviembre al 1 de diciembre no cambia. Esta función sí.
     """
-    hoy = hoy or date.today()
+    hoy = hoy or hoy_efectivo()
     return str(hoy.year + 1) if hoy.month == 12 else str(hoy.year)
 
 

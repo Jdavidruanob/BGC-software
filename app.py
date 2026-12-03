@@ -103,6 +103,14 @@ def main():
     # borra los que ya no existan en la base. No bloquea el arranque si falla.
     sincronizar_recibos(db_manager.conn, RECIBOS_OUTPUT_DIR)
 
+    # Cierre de año pendiente: congela el sistema en el 30 de noviembre de ese año
+    # (los recibos nuevos cuentan como de ese año) hasta que se aplique el cierre.
+    try:
+        anio_cierre = db_manager.actualizar_tope_de_cierre()
+    except Exception as e:
+        print(f"⚠️ No se pudo revisar el cierre de año: {e}")
+        anio_cierre = None
+
     # Construir servicios inyectando repos desde db_manager
     aporte_svc = AporteService(db_manager.db_conn, db_manager.config_repo, db_manager.auxiliar_repo)
     retiro_svc = RetiroService(db_manager.db_conn, db_manager.config_repo, db_manager.auxiliar_repo)
@@ -125,6 +133,7 @@ def main():
 
     # Create main window
     window = MainWindow()
+    window.aviso_cierre.mostrar(anio_cierre)
     assistant_page = AssistantPage(db_manager, reversion_svc, notificacion_whatsapp_svc)
     home_page = HomePage(aporte_svc, retiro_svc, pago_svc, credito_svc, combinado_svc,
                          caja_svc, db_manager, assistant_page, window,
