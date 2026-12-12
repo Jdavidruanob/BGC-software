@@ -3,19 +3,19 @@ QComboBox {
     height: 40px;
     font-size: 15px;
     padding: 4px 8px;
-    border: 1px solid #d2d2d2;
+    border: 1px solid #8b95a1;
     border-radius: 4px;
 }
 QComboBox:hover {
-    background-color: #f1f5f9;
+    background-color: #f3f4f6;
 }
 
 QLineEdit {
     font-size: 15px;
     padding: 4px 8px;
-    background-color: #f1f5f9;
-    color: #647790;
+    background-color: #f3f4f6;
+    color: #6b7280;
     font-weight: bold;
-    border: 1px solid #d2d2d2;
+    border: 1px solid #8b95a1;
     border-radius: 4px;
 }

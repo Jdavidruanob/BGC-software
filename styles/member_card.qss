@@ -1,5 +1,5 @@
 #MemberCard {
-    border: 2px solid #e4eaf1;
+    border: 2px solid #e5e7eb;
     border-radius: 10px;
     padding: 14px;
     margin: 14px;
@@ -16,7 +16,7 @@
 
 #NameLabel {
     font-size: 18px;
-    color: #0A0A0A ;
+    color: #111827 ;
     margin-top: 6px;
 }
 

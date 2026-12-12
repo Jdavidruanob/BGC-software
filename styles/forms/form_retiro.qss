@@ -3,52 +3,52 @@
     height: 40px;
     font-size: 15px;
     padding: 4px 8px;
-    border: 1px solid #d2d2d2;
+    border: 1px solid #8b95a1;
     border-radius: 4px;
 }
 #ComboSocio:hover {
-    background-color: #f1f5f9;
+    background-color: #f3f4f6;
 }
 
 #MontoInput, QLineEdit {
     font-size: 15px;
     padding: 8px 12px;
-    background-color: #fafafa;
-    color: #e74c3c;
+    background-color: #f9fafb;
+    color: #b91c1c;
     font-weight: 600;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #8b95a1;
     border-radius: 4px;
 }
 
 /* Tarjeta de Saldo Disponible */
 QFrame#CardSaldoDisponible {
-    border: 1px solid #a7f3d0;
+    border: 1px solid #dcfce7;
     border-radius: 8px;
-    background-color: #ecfdf5;
+    background-color: #dcfce7;
 }
 QLabel#TituloSaldoDisponible {
     font-size: 16px;
     font-weight: 700;
-    color: #2e7d32;
+    color: #15803d;
     background: transparent;
 }
 QLabel#SubtituloSaldoDisponible {
     font-size: 14px;
-    color: #558b2f;
+    color: #15803d;
     font-weight: 400;
     background: transparent;
 }
 QLabel#MontoSaldoDisponible {
     font-size: 20px;
     font-weight: bold;
-    color: #2e7d32;
+    color: #15803d;
     background: transparent;
     margin-left: 16px;
 }
 
 /* Tarjeta de Saldo Final */
 QFrame#CardSaldoFinal {
-    border: 1px solid #e5e7eb;
+    border: 1px solid #8b95a1;
     border-radius: 6px;
     background-color: #f9fafb;
     padding: 2px 12px;
@@ -56,7 +56,7 @@ QFrame#CardSaldoFinal {
 QLabel#LabelQuedan {
     font-size: 14px;
     font-weight: 500;
-    color: #666;
+    color: #4b5563;
     background: transparent;
 }
 QLabel#MontoSaldoFinal {

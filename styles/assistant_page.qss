@@ -1,22 +1,23 @@
 /* Estilos para el QTableWidget */
 QTableWidget#operationsTable {
     background-color: white;
-    border: 1px solid #DADDE1;
+    border: 1px solid #d1d5db;
     border-radius: 8px;
-    gridline-color: #EEEEEE;
-    selection-background-color: #e6f0ff;
-    selection-color: #333333;
+    gridline-color: #f3f4f6;
+    alternate-background-color: #f9fafb;
+    selection-background-color: #dbeafe;
+    selection-color: #1f2937;
 }
 
 QHeaderView::section {
-    background-color: %(PRIMARY_COLOR)s;
+    background-color: #f3f4f6;
     font-weight: bold;
-    font-size: 14px;
-    color: #ffffff;
+    font-size: 13px;
+    color: #1f2937;
     border: none;
-    border-right: 1px solid #2a4a80;
-    border-bottom: 3px solid #12294a;
-    padding: 14px 10px;
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 2px solid #1a365d;
+    padding: 12px 10px;
     text-align: center;
 }
 QHeaderView::section:first {
@@ -28,12 +29,12 @@ QHeaderView::section:last {
 }
 
 QTableWidget#operationsTable::item {
-    background-color: white;
+    background-color: transparent;
     padding: 10px 10px;
     font-size: 14px;
-    color: #333333;
-    border-bottom: 1px solid #EEEEEE;
-    border-right: 1px solid #EEEEEE;
+    color: #1f2937;
+    border-bottom: 1px solid #f3f4f6;
+    border-right: 1px solid #f3f4f6;
 }
 QTableWidget#operationsTable::item:last-child {
     border-right: none;
@@ -51,12 +52,12 @@ QTableWidget#operationsTable::item:last-child {
     font-weight: bold;
     color: white;
 }
-#opTipo_aporte        { background-color: #28a745; border-radius: 10px; }
-#opTipo_pago_credito  { background-color: #fd7e14; border-radius: 10px; }
-#opTipo_nuevo_credito { background-color: #007bff; border-radius: 10px; }
-#opTipo_retiro        { background-color: #dc3545; border-radius: 10px; }
-#opTipo_abono_capital { background-color: #ffca1a; border-radius: 10px; }
-#opTipo_custom        { background-color: #795548; border-radius: 10px; }
+#opTipo_aporte        { background-color: #15803d; border-radius: 10px; }
+#opTipo_pago_credito  { background-color: #b45309; border-radius: 10px; }
+#opTipo_nuevo_credito { background-color: #2563eb; border-radius: 10px; }
+#opTipo_retiro        { background-color: #b91c1c; border-radius: 10px; }
+#opTipo_abono_capital { background-color: #b45309; border-radius: 10px; }
+#opTipo_custom        { background-color: #b91c1c; border-radius: 10px; }
 
 QLabel#opMonto, QLabel#opSaldo {
     font-size: 15px;
@@ -65,70 +66,69 @@ QLabel#opMonto, QLabel#opSaldo {
 QLabel#opSaldo {
     font-weight: bold;
 }
-QLabel#opMonto[montoTipo="positivo"] { color: #28a745; }
-QLabel#opMonto[montoTipo="negativo"] { color: #dc3545; }
+QLabel#opMonto[montoTipo="positivo"] { color: #15803d; }
+QLabel#opMonto[montoTipo="negativo"] { color: #b91c1c; }
 
-/* Área de filtros */
+/* Área de filtros: barra clara con inputs blancos */
 #filtersFrame {
-    background-color: %(PRIMARY_COLOR)s;
+    background-color: #ffffff;
+    border: 1px solid #d1d5db;
     border-radius: 12px;
-    margin-bottom: 18px;
-}
-#filtersFrame QLabel,
-#filtersFrame QComboBox,
-#filtersFrame QLineEdit {
-    color: white;
-    font-size: 15px;
-}
-#filtersFrame QLineEdit,
-#filtersFrame QComboBox {
-    background: rgba(255,255,255,0.10);
-    border: 1.5px solid #fff;
-    border-radius: 7px;
-    padding: 7px 12px;
-    color: #fff;
-    font-size: 15px;
-}
-#filtersFrame QLineEdit:focus,
-#filtersFrame QComboBox:focus {
-    border: 1.5px solid #60a5fa;
-    background: rgba(255,255,255,0.18);
-}
-#filtersFrame QDateEdit {
-    background: rgba(255,255,255,0.10);
-    border: 1.5px solid #fff;
-    border-radius: 7px;
-    padding: 7px 12px;
-    color: #fff;
-    font-size: 15px;
-    selection-background-color: #2563eb;
-    selection-color: #fff;
+    margin-bottom: 14px;
 }
 #filtersFrame QLabel {
-    color: #fff;
-    font-size: 15px;
-    font-weight: 500;
+    color: #374151;
+    font-size: 14px;
+    font-weight: 600;
     background: transparent;
+}
+#filtersFrame QLineEdit,
+#filtersFrame QComboBox,
+#filtersFrame QDateEdit {
+    background: #ffffff;
+    border: 1.5px solid #8b95a1;
+    border-radius: 8px;
+    padding: 7px 12px;
+    color: #111827;
+    font-size: 15px;
+    selection-background-color: #2563eb;
+    selection-color: #ffffff;
+}
+#filtersFrame QLineEdit:focus,
+#filtersFrame QComboBox:focus,
+#filtersFrame QDateEdit:focus {
+    border: 2px solid #2563eb;
 }
 #filtersTitle {
     font-size: 18px;
     font-weight: bold;
-    color: #fff;
+    color: #1a365d;
     margin-bottom: 10px;
 }
-QPushButton#applyFiltersButton,
-QPushButton#clearFiltersButton {
-    background: #fff;
-    color: %(PRIMARY_COLOR)s;
-    border-radius: 7px;
+QPushButton#applyFiltersButton {
+    background: %(PRIMARY_COLOR)s;
+    color: #ffffff;
+    border-radius: 8px;
     font-weight: bold;
     font-size: 15px;
-    padding: 8px 18px;
+    padding: 9px 20px;
     border: none;
     margin-left: 8px;
 }
-QPushButton#applyFiltersButton:hover,
+QPushButton#applyFiltersButton:hover {
+    background: %(PRIMARY_HOVER_COLOR)s;
+}
+QPushButton#clearFiltersButton {
+    background: #ffffff;
+    color: #374151;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 15px;
+    padding: 8px 18px;
+    border: 1.5px solid #8b95a1;
+    margin-left: 8px;
+}
 QPushButton#clearFiltersButton:hover {
-    background: #e0e7ef;
-    color: #1e293b;
+    background: #f3f4f6;
+    border-color: #374151;
 }

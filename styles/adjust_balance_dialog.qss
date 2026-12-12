@@ -8,17 +8,17 @@
 #FormLabel {
     font-size: 14px;
     font-weight: bold;
-    color: #333;
+    color: #1f2937;
     margin-bottom: 4px;
 }
 
 /* Inputs (Monto y Motivo) */
 #InputField {
-    border: 1px solid #ccc;
+    border: 1px solid #8b95a1;
     border-radius: 6px;
     padding: 8px;
     font-size: 14px;
-    background-color: #f9f9f9;
+    background-color: #f9fafb;
 }
 #InputField:focus {
     border: 1px solid %(PRIMARY_COLOR)s;
@@ -31,11 +31,11 @@
 /* Contador de caracteres */
 #CharCounter {
     font-size: 11px;
-    color: #888;
+    color: #6b7280;
     margin-top: 2px;
 }
 #CharCounter[limitReached="true"] {
-    color: #dc3545;
+    color: #b91c1c;
     font-weight: bold;
 }
 
@@ -49,8 +49,8 @@
     font-weight: bold;
 }
 #ActionSaveButton:hover {
-    background-color: #0f2b4d;
+    background-color: #1a365d;
 }
 #ActionSaveButton:disabled {
-    background-color: #ccc;
+    background-color: #d1d5db;
 }

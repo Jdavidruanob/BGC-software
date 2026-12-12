@@ -36,21 +36,21 @@ class HomePage(QWidget):
         self._caja_service = caja_svc
 
         main_layout = QHBoxLayout()
-        main_layout.setContentsMargins(80, 40, 80, 20)
-        main_layout.setSpacing(30)
+        main_layout.setContentsMargins(32, 24, 32, 20)
+        main_layout.setSpacing(24)
 
         # =================================================
         # 1. PANEL IZQUIERDO (Formularios)
         # =================================================
         self.left_panel = QWidget()
         left_layout = QVBoxLayout()
-        left_layout.setAlignment(Qt.AlignTop)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        self._left_layout = left_layout
 
         self.container = QFrame()
         self.container.setObjectName("HomeCard")
 
         container_layout = QVBoxLayout()
-        container_layout.setAlignment(Qt.AlignTop)
         container_layout.setContentsMargins(0, 0, 0, 0)
 
         # --- Header ---
@@ -77,7 +77,7 @@ class HomePage(QWidget):
         # que es exactamente la separación que tenían con el QHBoxLayout
         # original (que usaba setSpacing(0)). Añadir espaciado aquí los
         # separaría más de lo que estaban.
-        button_row = FlowWidget(margenes=(20, 10, 20, 44), espaciado=0)
+        button_row = FlowWidget(margenes=(14, 12, 14, 12), espaciado=0)
         button_row.setObjectName("OperationsBar")
         # QWidget (a diferencia de QFrame) no pinta fondo/borde de QSS a menos
         # que se active esto explícitamente.
@@ -171,15 +171,16 @@ class HomePage(QWidget):
 
         scroll_area.setWidget(self.stack)
         self.form_layout.addWidget(scroll_area)
-        self.form_container.setVisible(False)
+        self._mostrar_form(False)
 
         # --- Armado del Panel Izquierdo ---
         container_layout.addWidget(header)
         container_layout.addWidget(button_row)
-        container_layout.addWidget(self.form_container)
+        container_layout.addWidget(self.form_container, 1)
         self.container.setLayout(container_layout)
 
         left_layout.addWidget(self.container)
+        left_layout.addStretch(1)
         self.left_panel.setLayout(left_layout)
 
         # =================================================
@@ -234,11 +235,11 @@ class HomePage(QWidget):
         # --- SECCIÓN DE FECHA (NUEVO) ---
         sep = QFrame()
         sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("color: #CCC; margin-top: 10px; margin-bottom: 5px;")
+        sep.setStyleSheet("color: #6b7280; margin-top: 10px; margin-bottom: 5px;")
         admin_layout.addWidget(sep)
 
         lbl_fecha = QLabel("Configuración de Fecha")
-        lbl_fecha.setStyleSheet("font-weight: bold; color: #555;")
+        lbl_fecha.setStyleSheet("font-weight: bold; color: #374151;")
         admin_layout.addWidget(lbl_fecha)
 
         # Radio Buttons
@@ -319,6 +320,12 @@ class HomePage(QWidget):
         
         show_success(self, "Viaje en el Tiempo", f"Sistema configurado al: {fecha_py}")
         self.refresh_forms() # IMPORTANTE: Refrescar formularios
+
+    def _mostrar_form(self, visible):
+        """Muestra u oculta el formulario; cuando está visible ocupa todo el
+        alto libre de la tarjeta (sin scroll interno innecesario)."""
+        self.form_container.setVisible(visible)
+        self._left_layout.setStretch(0, 100 if visible else 0)
 
     def create_resumen_widget(self):
         """Construye el widget 'Resumen de Caja' con desglose de Administración."""
@@ -409,7 +416,7 @@ class HomePage(QWidget):
         # Separador visual opcional o espacio
         spacer = QFrame()
         spacer.setFrameShape(QFrame.HLine)
-        spacer.setStyleSheet("color: #DDD;")
+        spacer.setStyleSheet("color: #6b7280;")
         bl.addWidget(spacer)
 
         add_row("Créditos Activos:", str(total_creditos), is_bold=True)
@@ -465,11 +472,11 @@ class HomePage(QWidget):
 
         def seccion(titulo, items, formatter, vacio, color=None):
             t = QLabel(titulo)
-            t.setStyleSheet("font-weight: bold; color: #334155; margin-top: 8px; padding: 2px;")
+            t.setStyleSheet("font-weight: bold; color: #1f2937; margin-top: 8px; padding: 2px;")
             bl.addWidget(t)
             if not items:
                 e = QLabel(vacio)
-                e.setStyleSheet("color: #94a3b8; padding: 3px 2px;")
+                e.setStyleSheet("color: #6b7280; padding: 3px 2px;")
                 bl.addWidget(e)
                 return
             for it in items:
@@ -496,7 +503,7 @@ class HomePage(QWidget):
                        f"{corto_socios(c['socios'])}  ·  "
                        f"${format_miles_colombian_int(c['cuota_mensual'])}"),
             "Sin cuotas en mora. 🎉",
-            color="#D32F2F",
+            color="#b91c1c",
         )
         seccion(
             "🧾 Movimientos recientes", movimientos,
@@ -623,35 +630,35 @@ class HomePage(QWidget):
     def update_form(self):
         if self.btn_nuevo_credito.isChecked():
             self.stack.setCurrentIndex(2)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
         if self.btn_retiro.isChecked():
             self.stack.setCurrentIndex(3)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
         if self.btn_devolucion_total.isChecked():
             self.stack.setCurrentIndex(5)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
         if self.btn_salario.isChecked():
             self.stack.setCurrentIndex(6)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
         if self.btn_aporte.isChecked() and self.btn_pago_credito.isChecked():
             self.stack.setCurrentIndex(4)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
         if self.btn_aporte.isChecked():
             self.stack.setCurrentIndex(0)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
         if self.btn_pago_credito.isChecked():
             self.stack.setCurrentIndex(1)
-            self.form_container.setVisible(True)
+            self._mostrar_form(True)
             return
 
         # Nada seleccionado
-        self.form_container.setVisible(False)
+        self._mostrar_form(False)
         self.stack.setCurrentIndex(-1)
 
     def toggle_aporte(self):
@@ -804,11 +811,11 @@ class HomePage(QWidget):
         # --- B. SECCIÓN DE FECHA ---
         sep = QFrame()
         sep.setFrameShape(QFrame.HLine)
-        sep.setStyleSheet("color: #CCC; margin-top: 10px; margin-bottom: 5px;")
+        sep.setStyleSheet("color: #6b7280; margin-top: 10px; margin-bottom: 5px;")
         admin_layout.addWidget(sep)
 
         lbl_fecha = QLabel("Configuración de Fecha")
-        lbl_fecha.setStyleSheet("font-weight: bold; color: #555;")
+        lbl_fecha.setStyleSheet("font-weight: bold; color: #374151;")
         admin_layout.addWidget(lbl_fecha)
 
         # Radio Buttons

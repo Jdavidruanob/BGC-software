@@ -7,6 +7,7 @@ propósito— indicando el entorno y contra qué base se está trabajando.
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 import entorno
@@ -16,6 +17,7 @@ class EnvBanner(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("EnvBanner")
+        self.setAttribute(Qt.WA_StyledBackground, True)
 
         layout = QHBoxLayout()
         layout.setContentsMargins(24, 8, 24, 8)
@@ -34,13 +36,12 @@ class EnvBanner(QWidget):
             f"Entorno: {entorno.etiqueta()}\nBase: {entorno.descripcion_conexion()}"
         )
 
-        layout.addWidget(self.label)
-        layout.addStretch()
+        layout.addWidget(self.label, 1)
         self.setLayout(layout)
 
         self.setStyleSheet(
-            "#EnvBanner { background-color: #f59e0b; border-bottom: 2px solid #b45309; }"
-            "#EnvBannerLabel { color: #451a03; font-weight: 700; }"
+            "#EnvBanner { background-color: #b45309; border-bottom: 2px solid #b45309; }"
+            "#EnvBannerLabel { color: #ffffff; font-weight: 700; background: transparent; }"
         )
 
         # En producción el widget existe pero nunca se ve, así que el layout de

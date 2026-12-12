@@ -33,7 +33,7 @@ class AssistantPage(QWidget):
 
         self.setObjectName("assistantPage")
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(80, 50, 80, 30)
+        main_layout.setContentsMargins(32, 24, 32, 20)
         main_layout.setSpacing(15)
 
 
@@ -115,7 +115,7 @@ class AssistantPage(QWidget):
         # Refrescar: recarga la lista y baja al computador los recibos que el
         # bot haya generado y que aún no estén en la carpeta.
         self.refresh_btn = QPushButton("🔄 Refrescar")
-        self.refresh_btn.setObjectName("applyFiltersButton")
+        self.refresh_btn.setObjectName("clearFiltersButton")
         self.refresh_btn.clicked.connect(self.on_refrescar)
         socio_buttons_layout.addWidget(self.refresh_btn)
 

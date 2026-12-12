@@ -11,9 +11,9 @@ from config import load_styles, format_miles_colombian_int, STYLES_DIR, PRIMARY_
 from views.widgets.utilidades_dialog import UtilidadesDialog
 from utils.message_boxes import show_error
 
-VERDE = "#2E7D32"
-ROJO = "#D32F2F"
-AMBAR = "#F9A825"
+VERDE = "#15803d"
+ROJO = "#b91c1c"
+AMBAR = "#b45309"
 
 MESES = {
     "01": "Ene", "02": "Feb", "03": "Mar", "04": "Abr", "05": "May", "06": "Jun",
@@ -44,7 +44,7 @@ class _BarChart(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         if not self._data:
-            p.setPen(QColor("#888"))
+            p.setPen(QColor("#6b7280"))
             p.drawText(self.rect(), Qt.AlignCenter, "Sin datos de recaudo aún")
             return
 
@@ -60,13 +60,13 @@ class _BarChart(QWidget):
             bh = (base_y - top) * (val / max_v)
             x = cx - bar_w / 2
             p.fillRect(int(x), int(base_y - bh), int(bar_w), int(bh), QColor(self._color))
-            p.setPen(QColor("#333"))
+            p.setPen(QColor("#1f2937"))
             p.drawText(int(cx - slot / 2), int(base_y + 6), int(slot), 16,
                        Qt.AlignCenter, label)
-            p.setPen(QColor("#555"))
+            p.setPen(QColor("#374151"))
             p.drawText(int(cx - slot / 2), int(base_y - bh - 18), int(slot), 16,
                        Qt.AlignCenter, f"${format_miles_colombian_int(val)}")
-        p.setPen(QColor("#DDD"))
+        p.setPen(QColor("#6b7280"))
         p.drawLine(pad_x, base_y, w - pad_x, base_y)
 
 
@@ -91,7 +91,7 @@ class _GroupedBarChart(QWidget):
         w, h = self.width(), self.height()
         self._bar_rects = []
         if not self._labels:
-            p.setPen(QColor("#888"))
+            p.setPen(QColor("#6b7280"))
             p.drawText(self.rect(), Qt.AlignCenter, "Sin datos aún")
             return
 
@@ -127,10 +127,10 @@ class _GroupedBarChart(QWidget):
                 # aunque sea pequeño frente a las demás series.
                 hit_rect = QRect(int(x), int(top), int(max(bar_w - 2, 1)), int(base_y - top))
                 self._bar_rects.append((hit_rect, s["name"], label, val))
-            p.setPen(QColor("#333"))
+            p.setPen(QColor("#1f2937"))
             p.drawText(int(cx - slot / 2), int(base_y + 6), int(slot), 16,
                        Qt.AlignCenter, label)
-        p.setPen(QColor("#DDD"))
+        p.setPen(QColor("#6b7280"))
         p.drawLine(pad_x, base_y, w - pad_x, base_y)
 
     def mouseMoveEvent(self, event):
@@ -174,43 +174,45 @@ class DataPage(QWidget):
     def _kpi(self, titulo, valor, color=PRIMARY_COLOR, subtitulo=None):
         card = QFrame()
         card.setObjectName("kpiCard")
+        card.setAttribute(Qt.WA_StyledBackground, True)
         card.setStyleSheet(
-            f"#kpiCard{{background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;"
-            f"border-left:6px solid {color};}}"
+            "#kpiCard{background:#ffffff;border:1px solid #d1d5db;border-radius:12px;}"
         )
+        if str(valor).strip() in ("$0", "0"):
+            color = "#6b7280"   # cero: gris, no verde ni rojo
         lay = QVBoxLayout(card)
         lay.setContentsMargins(16, 12, 16, 12)
         lay.setSpacing(2)
         t = QLabel(titulo)
-        t.setStyleSheet("color:#6B7280;font-size:13px;")
+        t.setStyleSheet("color:#4b5563;font-size:14px;font-weight:600;")
         v = QLabel(valor)
-        v.setStyleSheet(f"color:{color};font-size:22px;font-weight:bold;")
+        v.setStyleSheet(f"color:{color};font-size:26px;font-weight:bold;")
         lay.addWidget(t)
         lay.addWidget(v)
         if subtitulo:
             s = QLabel(subtitulo)
-            s.setStyleSheet("color:#9CA3AF;font-size:11px;")
+            s.setStyleSheet("color:#4b5563;font-size:12px;")
             lay.addWidget(s)
         return card
 
     def _seccion_titulo(self, texto):
         lbl = QLabel(texto)
-        lbl.setStyleSheet("font-size:16px;font-weight:bold;color:#374151;margin-top:8px;")
+        lbl.setStyleSheet("font-size:18px;font-weight:bold;color:#1a365d;margin-top:10px;")
         return lbl
 
     def _chart_card(self, titulo, widget, color=PRIMARY_COLOR):
         """Tarjeta blanca con acento lateral que envuelve un gráfico."""
         card = QFrame()
         card.setObjectName("chartCard")
+        card.setAttribute(Qt.WA_StyledBackground, True)
         card.setStyleSheet(
-            f"#chartCard{{background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;"
-            f"border-left:6px solid {color};}}"
+            "#chartCard{background:#ffffff;border:1px solid #d1d5db;border-radius:12px;}"
         )
         lay = QVBoxLayout(card)
         lay.setContentsMargins(16, 12, 16, 12)
         lay.setSpacing(8)
         t = QLabel(titulo)
-        t.setStyleSheet("font-size:15px;font-weight:bold;color:#374151;")
+        t.setStyleSheet("font-size:16px;font-weight:bold;color:#1f2937;")
         lay.addWidget(t)
         lay.addWidget(widget)
         return card
@@ -218,7 +220,7 @@ class DataPage(QWidget):
     def _build(self):
         content = QWidget()
         root = QVBoxLayout(content)
-        root.setContentsMargins(60, 30, 60, 30)
+        root.setContentsMargins(32, 24, 32, 24)
         root.setSpacing(16)
         root.setAlignment(Qt.AlignTop)
 
@@ -231,9 +233,9 @@ class DataPage(QWidget):
         btn_utilidades = QPushButton("Calcular Utilidades")
         btn_utilidades.setCursor(Qt.PointingHandCursor)
         btn_utilidades.setStyleSheet(
-            f"QPushButton{{background:{AMBAR};color:white;font-size:15px;"
+            f"QPushButton{{background:{PRIMARY_COLOR};color:white;font-size:15px;"
             f"font-weight:bold;padding:12px 22px;border-radius:8px;border:none;}}"
-            f"QPushButton:hover{{background:#C77C02;}}"
+            f"QPushButton:hover{{background:#2a4a80;}}"
         )
         btn_utilidades.clicked.connect(self._on_calcular_utilidades)
         header.addWidget(btn_utilidades)
@@ -271,7 +273,7 @@ class DataPage(QWidget):
         row1b = QGridLayout()
         row1b.setSpacing(14)
         row1b.addWidget(self._kpi(
-            "Salarios pagados (acumulado)", money(m["total_salarios"]), ROJO,
+            "Salarios pagados (acumulado)", money(m["total_salarios"]), PRIMARY_COLOR,
             "Sale de la caja"), 0, 0)
         root.addLayout(row1b)
 

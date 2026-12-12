@@ -171,8 +171,8 @@ class UtilidadesDialog(QDialog):
             )
             aviso.setWordWrap(True)
             aviso.setStyleSheet(
-                "font-size:14px;color:#92400e;background:#fef3c7;"
-                "border:1px solid #f59e0b;border-radius:6px;padding:6px 10px;")
+                "font-size:14px;color:#78350f;background:#fef3c7;"
+                "border:1px solid #b45309;border-radius:6px;padding:6px 10px;")
             lay.addWidget(aviso)
 
         regla = QLabel(
@@ -261,7 +261,7 @@ class UtilidadesDialog(QDialog):
         if ajuste and ajuste_nota:
             nota = QLabel(f"<i>Nota sobre el ajuste:</i> {ajuste_nota}")
             nota.setWordWrap(True)
-            nota.setStyleSheet("color:#92400e;font-size:13px;")
+            nota.setStyleSheet("color:#78350f;font-size:13px;")
             grilla.addWidget(nota, len(pasos) + 1, 0, 1, 3)
         return marco
 

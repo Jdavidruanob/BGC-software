@@ -13,7 +13,7 @@
     padding: 6px 16px;
 }
 #backButton:hover {
-    background-color: #eef2f7;
+    background-color: #f3f4f6;
     border-color: %(PRIMARY_COLOR)s;
 }
 #backButton:focus {
@@ -35,14 +35,14 @@
 
 /* Input de texto genérico */
 #InputField {
-    border: 1.5px solid #e2e8f0;
+    border: 1.5px solid #8b95a1;
     border-radius: 10px;
     padding: 10px 12px;
     font-size: 15px;
     background-color: #ffffff;
 }
 #InputField:focus {
-    border: 1.5px solid %(PRIMARY_COLOR)s;
+    border: 2px solid #2563eb;
     background-color: white;
 }
 
@@ -50,14 +50,14 @@
 #RegisterButton {
     font-size: 16px;
     padding: 10px 22px;
-    background-color: %(PRIMARY_COLOR)s;
+    background-color: #15803d;
     color: white;
     border-radius: 10px;
     font-weight: bold;
     border: none;
 }
 #RegisterButton:hover {
-    background-color: %(PRIMARY_HOVER_COLOR)s;
+    background-color: #166534;
 }
 
 /* Botones "Agregar" (texto azul con underline) */
@@ -78,11 +78,11 @@
 /* Botones "Eliminar" (borde rojo) */
 #DeleteButton, #DeleteLetraButton, #DeletePagoButton {
     background: transparent;
-    border: 1px solid #e56161;
+    border: 1px solid #fca5a5;
     border-radius: 5px;
 }
 #DeleteButton:hover, #DeleteLetraButton:hover, #DeletePagoButton:hover {
-    background-color: #fef2f2;
+    background-color: #fee2e2;
 }
 
 /* Checkbox de papelería / mora */
@@ -107,7 +107,7 @@ QCheckBox#ChkPapeleria::indicator:hover, QCheckBox#ChkMora::indicator:hover {
 }
 QCheckBox#ChkPapeleria::indicator:checked, QCheckBox#ChkMora::indicator:checked {
     background-color: white;
-    border: 1px solid #3b82f6;
+    border: 1px solid #2563eb;
     image: url(%(ASSETS_DIR)s/icons/check.svg);
 }
 
@@ -115,23 +115,23 @@ QCheckBox#ChkPapeleria::indicator:checked, QCheckBox#ChkMora::indicator:checked 
    Vive en shared.qss (no en el .qss de cada diálogo) para que cualquier
    diálogo de ajuste tenga el mismo look sin repetir las reglas. */
 QPushButton[class="modeButton"] {
-    border: 1px solid #ccc;
+    border: 1px solid #d1d5db;
     border-radius: 6px;
     padding: 12px;
     font-size: 14px;
     font-weight: 600;
-    color: #555;
-    background-color: #f0f0f0;
+    color: #374151;
+    background-color: #f3f4f6;
 }
 QPushButton[class="modeButton"][active="true"][mode="ingreso"] {
-    background-color: #e6fffa;
-    border: 1px solid #28a745;
-    color: #28a745;
+    background-color: #dcfce7;
+    border: 1px solid #15803d;
+    color: #15803d;
 }
 QPushButton[class="modeButton"][active="true"][mode="egreso"] {
-    background-color: #fff5f5;
-    border: 1px solid #dc3545;
-    color: #dc3545;
+    background-color: #fee2e2;
+    border: 1px solid #b91c1c;
+    color: #b91c1c;
 }
 
 /* Dropdown de QComboBox */
@@ -153,16 +153,16 @@ QComboBox QAbstractItemView::item {
    ===================================================== */
 QScrollBar:vertical {
     background: transparent;
-    width: 12px;
+    width: 10px;
     margin: 2px 1px;
 }
 QScrollBar::handle:vertical {
-    background: #334155;
-    border-radius: 6px;
+    background: #8b95a1;
+    border-radius: 5px;
     min-height: 30px;
 }
 QScrollBar::handle:vertical:hover {
-    background: #1e293b;
+    background: #6b7280;
 }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0px;
@@ -175,16 +175,16 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
 
 QScrollBar:horizontal {
     background: transparent;
-    height: 12px;
+    height: 10px;
     margin: 1px 2px;
 }
 QScrollBar::handle:horizontal {
-    background: #334155;
-    border-radius: 6px;
+    background: #8b95a1;
+    border-radius: 5px;
     min-width: 30px;
 }
 QScrollBar::handle:horizontal:hover {
-    background: #1e293b;
+    background: #6b7280;
 }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
     width: 0px;
@@ -200,44 +200,44 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
    ===================================================== */
 QCalendarWidget {
     background: #ffffff;
-    color: #1e293b;
+    color: #1f2937;
     border-radius: 10px;
     border: 2px solid #2563eb;
     padding: 12px;
     margin: 0px;
 }
 QCalendarWidget QToolButton {
-    background: #f1f5f9;
-    color: #1e293b;
+    background: #f3f4f6;
+    color: #1f2937;
     font-weight: bold;
     font-size: 13px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e5e7eb;
     border-radius: 5px;
     padding: 4px 8px;
     margin: 2px;
 }
 QCalendarWidget QToolButton:hover {
-    background: #e0e7f1;
+    background: #e5e7eb;
     border: 1px solid #2563eb;
     color: #2563eb;
 }
 QCalendarWidget QSpinBox {
-    background: #f8fafc;
-    color: #1e293b;
-    border: 1px solid #e2e8f0;
+    background: #f9fafb;
+    color: #1f2937;
+    border: 1px solid #e5e7eb;
     border-radius: 5px;
     padding: 4px 6px;
     font-weight: 600;
 }
 QCalendarWidget QSpinBox:focus {
     border: 1px solid #2563eb;
-    background: #f1f5f9;
+    background: #f3f4f6;
 }
 QCalendarWidget QHeaderView {
     background: transparent;
 }
 QCalendarWidget QHeaderView::section {
-    background: #f1f5f9;
+    background: #f3f4f6;
     color: #2563eb;
     font-weight: bold;
     font-size: 13px;
@@ -247,7 +247,7 @@ QCalendarWidget QHeaderView::section {
 }
 QCalendarWidget QAbstractItemView {
     background: #ffffff;
-    color: #1e293b;
+    color: #1f2937;
     selection-background-color: #2563eb;
     selection-color: #ffffff;
     border: none;
@@ -265,22 +265,22 @@ QCalendarWidget QAbstractItemView::item:selected {
     border-radius: 6px;
 }
 QCalendarWidget QAbstractItemView::item:hover {
-    background: #e0e7f1;
-    color: #1e293b;
+    background: #e5e7eb;
+    color: #1f2937;
     border-radius: 6px;
 }
 QCalendarWidget QAbstractItemView::item:disabled {
-    color: #cbd5e1;
+    color: #6b7280;
 }
 QCalendarWidget QTableCornerButton::section {
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
     border-radius: 5px 0px 0px 0px;
 }
 QCalendarWidget QMenu {
     background-color: #ffffff;
-    color: #1e293b;
-    border: 1px solid #cbd5e1;
+    color: #1f2937;
+    border: 1px solid #d1d5db;
     border-radius: 6px;
     padding: 4px;
 }

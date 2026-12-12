@@ -1,5 +1,5 @@
 #NewMemberDialog, #ManualCreditDialog {
-    background-color: #fefefe;
+    background-color: #ffffff;
     font-family: "Inter", sans-serif;
     font-size: 20px;
     color: %(TEXT_COLOR)s;
@@ -15,7 +15,7 @@
 #InputField {
     height: 35px;
     font-size: 18px;
-    border: 2px solid #e4eaf1;
+    border: 2px solid #8b95a1;
     border-radius: 8px;
 }
 

@@ -47,17 +47,17 @@ class SelectorAnioContable(QWidget):
 
         etiqueta = QLabel("Año contable:")
         etiqueta.setStyleSheet(
-            "color:white;font-size:15px;font-weight:bold;background:transparent;")
+            "color:#cbd5e1;font-size:14px;font-weight:600;background:transparent;")
         layout.addWidget(etiqueta)
 
         self.combo = _ComboConFlecha()
-        self.combo.setMinimumHeight(36)
-        self.combo.setMinimumWidth(140)
+        self.combo.setMinimumHeight(34)
+        self.combo.setMinimumWidth(120)
         self.combo.setCursor(Qt.PointingHandCursor)
         self.combo.setStyleSheet(
-            "QComboBox{background:white;color:#1a365d;font-size:17px;font-weight:bold;"
-            "border:2px solid #93c5fd;border-radius:8px;padding:2px 30px 2px 12px;}"
-            "QComboBox:hover{border-color:#ffffff;}"
+            "QComboBox{background:white;color:#1a365d;font-size:15px;font-weight:bold;"
+            "border:1px solid #2a4a80;border-radius:8px;padding:2px 30px 2px 12px;}"
+            "QComboBox:hover{border-color:#dbeafe;}"
             "QComboBox::drop-down{border:none;width:30px;}"
             "QComboBox QAbstractItemView{background:white;color:#1a365d;font-size:16px;"
             "selection-background-color:#dbeafe;selection-color:#1a365d;}"
@@ -92,9 +92,9 @@ class AvisoAnioPasado(QWidget):
         self.setObjectName("AvisoAnioPasado")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(
-            "#AvisoAnioPasado{background:#fef3c7;border-bottom:1px solid #f59e0b;}"
-            "#AvisoAnioPasado QLabel{color:#92400e;font-size:15px;background:transparent;}"
-            "#AvisoAnioPasado QPushButton{background:#92400e;color:white;font-size:14px;"
+            "#AvisoAnioPasado{background:#fef3c7;border-bottom:1px solid #b45309;}"
+            "#AvisoAnioPasado QLabel{color:#78350f;font-size:15px;background:transparent;}"
+            "#AvisoAnioPasado QPushButton{background:#78350f;color:white;font-size:14px;"
             "font-weight:bold;border-radius:6px;padding:6px 14px;}"
         )
         layout = QHBoxLayout(self)
@@ -136,9 +136,9 @@ class AvisoCierrePendiente(QWidget):
         self.setObjectName("AvisoCierrePendiente")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(
-            "#AvisoCierrePendiente{background:#fee2e2;border-bottom:1px solid #dc2626;}"
-            "#AvisoCierrePendiente QLabel{color:#991b1b;font-size:15px;background:transparent;}"
-            "#AvisoCierrePendiente QPushButton{background:#991b1b;color:white;font-size:14px;"
+            "#AvisoCierrePendiente{background:#fee2e2;border-bottom:1px solid #b91c1c;}"
+            "#AvisoCierrePendiente QLabel{color:#b91c1c;font-size:15px;background:transparent;}"
+            "#AvisoCierrePendiente QPushButton{background:#b91c1c;color:white;font-size:14px;"
             "font-weight:bold;border-radius:6px;padding:6px 14px;}"
         )
         layout = QHBoxLayout(self)

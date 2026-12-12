@@ -95,7 +95,7 @@ class SearchableComboBox(QComboBox):
         self._completer.setMaxVisibleItems(12)
         popup = QListView()
         popup.setStyleSheet(
-            "QListView { background: #ffffff; border: 1px solid #cbd5e1;"
+            "QListView { background: #ffffff; border: 1px solid #d1d5db;"
             " font-size: 16px; padding: 4px; outline: none; }"
             "QListView::item { min-height: 30px; padding: 4px 8px; }"
             f"QListView::item:selected {{ background: {PRIMARY_COLOR}; color: white; }}"

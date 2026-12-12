@@ -1,7 +1,7 @@
 
 
 QFrame#HomeCard {
-    border: 1px solid #e5e7eb;
+    border: 1px solid #d1d5db;
     border-radius: 14px;
     background: #ffffff;
 }
@@ -30,11 +30,11 @@ QLabel#homeSubtitle {
 
 /* Botones seleccionables */
 QPushButton[btnType="operacion"] {
-    background-color: #f4f7fb;
-    color: #64748b;
-    border: 1.5px solid #e5e7eb;
+    background-color: #ffffff;
+    color: #374151;
+    border: 1.5px solid #d1d5db;
     border-radius: 10px;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 600;
     /* Relleno lateral ajustado (era 20px) para que las seis operaciones
        quepan en una sola fila dentro de la tarjeta. El texto y el tamaño de
@@ -44,7 +44,8 @@ QPushButton[btnType="operacion"] {
 }
 
 QPushButton[btnType="operacion"]:hover {
-    border: 1.5px solid %(PRIMARY_COLOR)s;
+    border: 1.5px solid #2563eb;
+    background-color: #eff6ff;
     color: %(PRIMARY_COLOR)s;
 }
 
@@ -60,38 +61,36 @@ QPushButton[btnType="operacion"]:checked {
    justo debajo). El alto extra viene de los márgenes del FlowWidget en
    home_page.py. */
 QWidget#OperationsBar {
-    background-color: #f1f5f9;
-    border-bottom: 2px solid #cbd5e1;
+    background-color: #f3f4f6;
+    border-bottom: 1px solid #d1d5db;
 }
 
 /* Caja del formulario dinámico (Aporte, Pago, etc.): borde propio para que
    quede claramente separada de la barra de operaciones de arriba. */
 QFrame#DynamicForm {
     background-color: #ffffff;
-    border-top: 2px solid #cbd5e1;
+    border: none;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
-    padding-top: 6px;
 }
 
 #summaryCard {
-    border: 1px solid #e5e7eb;
+    border: 1px solid #d1d5db;
     border-radius: 12px;
-    background-color: #FFF;
+    background-color: #ffffff;
 }
 
 /* Header azul claro */
 #summaryHeader {
-    background-color: #F1F5F9;
+    background-color: #1a365d;
     border-top-left-radius: 12px;
     border-top-right-radius: 12px;
-    border-bottom: 1px solid #e5e7eb;
 }
 
 #summaryTitle {
     font-size: 16px;
-    font-weight: 600;
-    color: #1E293B;
+    font-weight: 700;
+    color: #ffffff;
     background-color: transparent;
 }
 
@@ -102,12 +101,12 @@ QFrame#DynamicForm {
     margin: 2px;
 }
 #notifScroll QScrollBar::handle:vertical {
-    background: #334155;
+    background: #8b95a1;
     border-radius: 4px;
     min-height: 24px;
 }
 #notifScroll QScrollBar::handle:vertical:hover {
-    background: #1e293b;
+    background: #6b7280;
 }
 #notifScroll QScrollBar::add-line:vertical,
 #notifScroll QScrollBar::sub-line:vertical {
@@ -116,52 +115,52 @@ QFrame#DynamicForm {
 
 /* Labels de valor */
 #summaryValue {
-    font-size: 14px;
-    color: #334155;
+    font-size: 15px;
+    color: #1f2937;
 }
 
 #summaryValueBold {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
-    color: #1E293B;
+    color: #1f2937;
 }
 
 QPushButton#btnEditarSaldo {
-    background: #fff;
-    color: #3b82f6;
-    border: 1px solid #3b82f6;
-    border-radius: 6px;
+    background: #ffffff;
+    color: #2563eb;
+    border: 2px solid #2563eb;
+    border-radius: 8px;
     font-size: 15px;
-    font-weight: 500;
+    font-weight: 600;
     padding: 10px 0;
     text-align: center;
     margin-bottom: 0px;
 }
 
 QPushButton#btnEditarSaldo:hover {
-    background: #f1f5f9;
+    background: #f3f4f6;
 }
 
 QPushButton#btnEditarSaldo, QPushButton#btnEditarAdmin {
-    background: #fff;
-    color: #3b82f6; /* Azul primario */
-    border: 1px solid #3b82f6;
-    border-radius: 6px;
+    background: #ffffff;
+    color: #2563eb; /* Azul primario */
+    border: 2px solid #2563eb;
+    border-radius: 8px;
     font-size: 15px;
-    font-weight: 500;
+    font-weight: 600;
     padding: 10px 0;
     text-align: center;
     margin-bottom: 0px;
 }
 
 QPushButton#btnEditarSaldo:hover, QPushButton#btnEditarAdmin:hover {
-    background: #f1f5f9;
+    background: #eff6ff;
 }
 
 QPushButton#btnCambiarBD {
-    background: #fff;
-    color: #334155;
-    border: 1px solid #CBD5E1;
+    background: #ffffff;
+    color: #1f2937;
+    border: 1px solid #d1d5db;
     border-radius: 6px;
     font-size: 15px;
     font-weight: 500;
@@ -171,7 +170,7 @@ QPushButton#btnCambiarBD {
 
 QPushButton#btnCambiarBD:hover {
     background: #f9fafb;
-    border: 2px solid #e4eaf1;
+    border: 2px solid #e5e7eb;
 }
 
 

@@ -1,10 +1,34 @@
 /* ============================================================
-   Barra de navegación superior — estética moderna
+   BGC — estilos globales (paleta: ver docs/paleta-bgc.html)
+   Fondo de página gris suave; tarjetas, tablas e inputs blancos.
    ============================================================ */
 
-/* Lienzo general (se mantiene claro para no afectar labels sobre tarjetas) */
+/* Todo widget es transparente por defecto: así hereda el gris de la página
+   y las tarjetas/inputs/tablas se pintan blancos de forma explícita. */
 QWidget {
-    background: #ffffff;
+    background: transparent;
+    color: #111827;
+}
+
+QMainWindow, QDialog, QMessageBox {
+    background: #f3f4f6;
+}
+
+QLabel, QCheckBox, QRadioButton {
+    background: transparent;
+}
+
+/* Superficies blancas */
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit,
+QComboBox, QAbstractItemView, QTableView, QTableWidget, QListWidget, QTreeWidget {
+    background-color: #ffffff;
+}
+
+QToolTip {
+    background-color: #1f2937;
+    color: #ffffff;
+    border: none;
+    padding: 6px 10px;
 }
 
 /* Barra superior */
@@ -15,14 +39,14 @@ QWidget#TopBar {
 
 /* Botones de navegación: transparentes sobre el azul, tipo "pill" */
 QPushButton#NavBarButton {
-    color: #94a3b8;
+    color: #cbd5e1;
     background-color: transparent;
-    padding: 10px 22px;
+    padding: 10px 20px;
     font-weight: 600;
     font-size: 16px;
     border: none;
     border-radius: 12px;
-    margin-left: 8px;
+    margin-left: 6px;
 }
 
 QPushButton#NavBarButton:hover {
@@ -35,4 +59,31 @@ QPushButton#NavBarButton[active="true"] {
     background-color: #ffffff;
     color: %(PRIMARY_COLOR)s;
     font-weight: 800;
+}
+
+/* Botones de los diálogos (Aceptar / Cancelar / Sí / No): look unificado */
+QDialogButtonBox QPushButton, QMessageBox QPushButton {
+    background-color: #ffffff;
+    color: #1a365d;
+    border: 1.5px solid #1a365d;
+    border-radius: 8px;
+    padding: 8px 20px;
+    font-weight: bold;
+    font-size: 15px;
+    min-width: 80px;
+}
+QDialogButtonBox QPushButton:hover, QMessageBox QPushButton:hover {
+    background-color: #dbeafe;
+}
+QDialogButtonBox QPushButton:default, QMessageBox QPushButton:default {
+    background-color: #1a365d;
+    color: #ffffff;
+}
+QDialogButtonBox QPushButton:default:hover, QMessageBox QPushButton:default:hover {
+    background-color: #2a4a80;
+}
+
+/* Texto de ayuda dentro de los campos: legible (4.8:1) */
+QLineEdit, QTextEdit, QPlainTextEdit {
+    placeholder-text-color: #6b7280;
 }

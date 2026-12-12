@@ -41,6 +41,7 @@ class UpdateBanner(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("UpdateBanner")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self._url: str | None = None
         self._check_thread: _CheckThread | None = None
         self._download_thread: _DownloadThread | None = None
@@ -70,11 +71,11 @@ class UpdateBanner(QWidget):
         # Fallback de estilo por si el .qss no define el objectName (barra ámbar
         # discreta, legible sobre tema claro u oscuro).
         self.setStyleSheet(
-            "#UpdateBanner { background-color: #fef3c7; border-bottom: 1px solid #f59e0b; }"
-            "#UpdateBannerLabel { color: #92400e; font-weight: 600; }"
-            "#UpdateBannerButton { background-color: #f59e0b; color: white;"
+            "#UpdateBanner { background-color: #fef3c7; border-bottom: 1px solid #b45309; }"
+            "#UpdateBannerLabel { color: #78350f; font-weight: 600; }"
+            "#UpdateBannerButton { background-color: #b45309; color: white;"
             " border: none; padding: 6px 14px; border-radius: 6px; font-weight: 600; }"
-            "#UpdateBannerDismiss { background-color: transparent; color: #92400e;"
+            "#UpdateBannerDismiss { background-color: transparent; color: #78350f;"
             " border: none; padding: 6px 10px; }"
         )
 

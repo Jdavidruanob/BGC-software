@@ -28,17 +28,17 @@ from config import (
 from utils.cierre_documentos import carpeta_cierre, generar_documentos_cierre
 from utils.message_boxes import show_error, show_info, show_success, show_warning
 
-AZUL, AMBAR, ROJO, VERDE = "#1a365d", "#D97706", "#B91C1C", "#16A34A"
+AZUL, AMBAR, ROJO, VERDE = "#1a365d", "#b45309", "#b91c1c", "#15803d"
 _BTN = ("QPushButton{{background:{c};color:white;font-size:14px;font-weight:bold;padding:9px 18px;"
         "border-radius:8px;border:none;}}QPushButton:hover{{background:{h};}}"
-        "QPushButton:disabled{{background:#D1D5DB;color:#6B7280;}}")
+        "QPushButton:disabled{{background:#d1d5db;color:#6b7280;}}")
 
 
 def _d(x):
     return f"{'-' if x < 0 else ''}${format_miles_colombian_int(abs(int(x)))}"
 
 
-def _boton(texto, color=AZUL, hover="#2a4a7d"):
+def _boton(texto, color=AZUL, hover="#2a4a80"):
     b = QPushButton(texto)
     b.setCursor(Qt.PointingHandCursor)
     b.setStyleSheet(_BTN.format(c=color, h=hover))
@@ -53,18 +53,18 @@ def _titulo(texto, sub=None):
     if sub:
         s = QLabel(sub)
         s.setWordWrap(True)
-        s.setStyleSheet("color:#6B7280;font-size:14px;")
+        s.setStyleSheet("color:#6b7280;font-size:14px;")
         box.addWidget(s)
     return box
 
 
 _ESTILO_TABLA = (
-    "QTableWidget{background:white;alternate-background-color:#F1F5F9;border:1px solid #E5E7EB;"
+    "QTableWidget{background:white;alternate-background-color:#f3f4f6;border:1px solid #e5e7eb;"
     "border-radius:8px;font-size:14px;color:#111827;}"
     "QTableWidget::item{padding:4px 12px;}"
-    "QTableWidget::item:selected{background:#DBEAFE;color:#111827;}"
+    "QTableWidget::item:selected{background:#dbeafe;color:#111827;}"
     "QHeaderView::section{background:#1a365d;color:white;font-weight:bold;font-size:14px;"
-    "padding:6px 12px;border:none;border-right:1px solid #2a4a7d;}")
+    "padding:6px 12px;border:none;border-right:1px solid #2a4a80;}")
 
 
 def _tabla(columnas, estirar=0, derecha=()):
@@ -134,7 +134,7 @@ class CierrePage(QWidget):
         self.on_cierre_aplicado = None  # callback(ventana) tras aplicar
 
         raiz = QVBoxLayout(self)
-        raiz.setContentsMargins(40, 24, 40, 24)
+        raiz.setContentsMargins(32, 24, 32, 24)
         raiz.setSpacing(14)
         enc = QHBoxLayout()
         self.titulo = QLabel("Cierre de año")
@@ -150,9 +150,12 @@ class CierrePage(QWidget):
         self.menu = QListWidget()
         self.menu.setFixedWidth(230)
         self.menu.setStyleSheet(
-            "QListWidget{border:1px solid #E5E7EB;border-radius:10px;background:white;font-size:15px;}"
-            "QListWidget::item{padding:14px 12px;border-bottom:1px solid #F3F4F6;}"
-            "QListWidget::item:selected{background:#DBEAFE;color:#1a365d;font-weight:bold;}")
+            "QListWidget{border:1px solid #d1d5db;border-radius:10px;background:white;font-size:15px;"
+            "color:#374151;outline:none;}"
+            "QListWidget::item{padding:14px 12px;border-bottom:1px solid #f3f4f6;}"
+            "QListWidget::item:hover{background:#f3f4f6;}"
+            "QListWidget::item:selected{background:#dbeafe;color:#1a365d;font-weight:bold;"
+            "border-left:4px solid #1a365d;}")
         for p in self.PASOS:
             self.menu.addItem(QListWidgetItem(p))
         self.menu.currentRowChanged.connect(self._ir_a)
@@ -251,7 +254,7 @@ class CierrePage(QWidget):
             marco = QFrame()
             ok = c["ok"]
             marco.setStyleSheet(
-                f"QFrame{{background:{'#DCFCE7' if ok else '#FEF3C7'};border:1px solid "
+                f"QFrame{{background:{'#dcfce7' if ok else '#fef3c7'};border:1px solid "
                 f"{VERDE if ok else AMBAR};border-radius:8px;}}QLabel{{border:none;background:transparent;}}")
             fila = QHBoxLayout(marco)
             ic = QLabel("✅" if ok else "⬜")
@@ -268,6 +271,10 @@ class CierrePage(QWidget):
             fila.addLayout(tx, 1)
             b = QPushButton("Ir al paso")
             b.setCursor(Qt.PointingHandCursor)
+            b.setStyleSheet(
+                "QPushButton{background:#ffffff;color:#1a365d;border:1.5px solid #1a365d;"
+                "border-radius:8px;padding:7px 16px;font-weight:bold;font-size:14px;}"
+                "QPushButton:hover{background:#dbeafe;}")
             b.clicked.connect(lambda _=False, p=destino[c["clave"]]: self.menu.setCurrentRow(p))
             fila.addWidget(b)
             self.lista.addWidget(marco)
@@ -331,9 +338,9 @@ class CierrePage(QWidget):
         self.f_valor.setAlignment(Qt.AlignRight)
         self.f_valor.setMaximumWidth(140)
         self.f_valor.textEdited.connect(lambda t: self._miles(self.f_valor, t))
-        b_add = _boton("Agregar gasto", AMBAR, "#C77C02")
+        b_add = _boton("Agregar gasto", AMBAR, "#b45309")
         b_add.clicked.connect(self._agregar_gasto)
-        b_del = _boton("Eliminar seleccionado", "#6B7280", "#4B5563")
+        b_del = _boton("Eliminar seleccionado", "#6b7280", "#4b5563")
         b_del.clicked.connect(self._eliminar_gasto)
         for w in (self.f_fecha, self.f_motivo, self.f_valor, b_add, b_del):
             form.addWidget(w, 1 if w is self.f_motivo else 0)
@@ -341,7 +348,7 @@ class CierrePage(QWidget):
         pie = QHBoxLayout()
         self.lbl_conf = QLabel()
         self.lbl_conf.setStyleSheet("font-size:13px;color:#374151;")
-        self.btn_conf = _boton("Confirmar: no hay más gastos", VERDE, "#15803D")
+        self.btn_conf = _boton("Confirmar: no hay más gastos", VERDE, "#15803d")
         self.btn_conf.clicked.connect(self._confirmar_gastos)
         pie.addWidget(self.lbl_conf, 1)
         pie.addWidget(self.btn_conf)
@@ -443,13 +450,13 @@ class CierrePage(QWidget):
         for clave, texto in (("aportes", "Total aportes"), ("intereses", "Intereses pagados"),
                              ("credito", "Saldo de créditos"), ("utilidad", "Suma de utilidades por socio")):
             marco = QFrame()
-            marco.setStyleSheet("QFrame{background:white;border:1px solid #E5E7EB;border-radius:10px;}"
+            marco.setStyleSheet("QFrame{background:white;border:1px solid #e5e7eb;border-radius:10px;}"
                                 "QLabel{border:none;background:transparent;}")
             v = QVBoxLayout(marco)
             v.setContentsMargins(14, 8, 14, 8)
             v.setSpacing(0)
             et = QLabel(texto)
-            et.setStyleSheet("font-size:12px;color:#6B7280;")
+            et.setStyleSheet("font-size:12px;color:#6b7280;")
             val = QLabel()
             val.setStyleSheet(f"font-size:18px;font-weight:bold;color:{VERDE if clave == 'utilidad' else '#111827'};")
             v.addWidget(et)
@@ -509,9 +516,9 @@ class CierrePage(QWidget):
         self.lbl_docs.setStyleSheet("font-size:14px;font-weight:bold;")
         lay.addWidget(self.lbl_docs)
         fila = QHBoxLayout()
-        self.btn_generar = _boton("Generar documentos del cierre", AMBAR, "#C77C02")
+        self.btn_generar = _boton("Generar documentos del cierre", AMBAR, "#b45309")
         self.btn_generar.clicked.connect(self._generar_docs)
-        self.btn_carpeta = _boton("Abrir carpeta de documentos", "#6B7280", "#4B5563")
+        self.btn_carpeta = _boton("Abrir carpeta de documentos", "#6b7280", "#4b5563")
         self.btn_carpeta.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.carpeta)))
         fila.addWidget(self.btn_generar)
         fila.addWidget(self.btn_carpeta)
@@ -563,7 +570,7 @@ class CierrePage(QWidget):
         self.edit_cerrar = QLineEdit()
         self.edit_cerrar.setMaximumWidth(140)
         self.edit_cerrar.textChanged.connect(lambda _: self._validar_cerrar())
-        self.btn_aplicar = _boton("Aplicar cierre y empezar el año nuevo", ROJO, "#991B1B")
+        self.btn_aplicar = _boton("Aplicar cierre y empezar el año nuevo", ROJO, "#b91c1c")
         self.btn_aplicar.clicked.connect(self._aplicar)
         fila.addWidget(self.lbl_cerrar)
         fila.addWidget(self.edit_cerrar)
@@ -572,7 +579,7 @@ class CierrePage(QWidget):
         lay.addLayout(fila)
         self.lbl_bloqueo = QLabel()
         self.lbl_bloqueo.setWordWrap(True)
-        self.lbl_bloqueo.setStyleSheet("font-size:13px;color:#92400E;")
+        self.lbl_bloqueo.setStyleSheet("font-size:13px;color:#78350f;")
         lay.addWidget(self.lbl_bloqueo)
 
     def _pintar_nuevo_anio(self):

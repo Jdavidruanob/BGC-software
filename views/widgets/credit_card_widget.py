@@ -35,10 +35,10 @@ class CreditCardWidget(QFrame):
         # Elimina los íconos y usa un formato conciso
         # Letra: x  Capital: x  Interes: x No cuotas: x
         summary_text = (
-            f"<span style='font-weight: bold; color: #153A66;'>Letra:</span> {self.letra} &nbsp;&nbsp;&nbsp;"
-            f"<span style='font-weight: bold; color: #153A66;'>Capital:</span> ${format_miles_colombian_int(capital)} &nbsp;&nbsp;&nbsp;"
-            f"<span style='font-weight: bold; color: #153A66;'>Interés:</span> {interes * 100:.2f}% &nbsp;&nbsp;&nbsp;"
-            f"<span style='font-weight: bold; color: #153A66;'>Cuotas:</span> {cuotas}"
+            f"<span style='font-weight: bold; color: #1a365d;'>Letra:</span> {self.letra} &nbsp;&nbsp;&nbsp;"
+            f"<span style='font-weight: bold; color: #1a365d;'>Capital:</span> ${format_miles_colombian_int(capital)} &nbsp;&nbsp;&nbsp;"
+            f"<span style='font-weight: bold; color: #1a365d;'>Interés:</span> {interes * 100:.2f}% &nbsp;&nbsp;&nbsp;"
+            f"<span style='font-weight: bold; color: #1a365d;'>Cuotas:</span> {cuotas}"
         )
         
         lbl_summary = QLabel(summary_text)

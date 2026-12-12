@@ -9,15 +9,15 @@ from utils.message_boxes import show_error, show_info, show_success, show_warnin
 
 _BTN = ("QPushButton{{background:{c};color:white;font-size:14px;font-weight:bold;padding:8px 16px;"
         "border-radius:8px;border:none;}}QPushButton:hover{{background:{h};}}"
-        "QPushButton:disabled{{background:#D1D5DB;color:#6B7280;}}")
-_TABLA = ("QTableWidget{background:white;alternate-background-color:#F1F5F9;border:1px solid #E5E7EB;"
+        "QPushButton:disabled{{background:#d1d5db;color:#6b7280;}}")
+_TABLA = ("QTableWidget{background:white;alternate-background-color:#f3f4f6;border:1px solid #e5e7eb;"
           "border-radius:8px;font-size:14px;color:#111827;}QTableWidget::item{padding:4px 10px;}"
-          "QTableWidget::item:selected{background:#DBEAFE;color:#111827;}"
+          "QTableWidget::item:selected{background:#dbeafe;color:#111827;}"
           "QHeaderView::section{background:#1a365d;color:white;font-weight:bold;font-size:14px;"
           "padding:6px 12px;border:none;}")
 
 
-def _boton(texto, color="#1a365d", hover="#2a4a7d"):
+def _boton(texto, color="#1a365d", hover="#2a4a80"):
     b = QPushButton(texto)
     b.setCursor(Qt.PointingHandCursor)
     b.setStyleSheet(_BTN.format(c=color, h=hover))
@@ -61,7 +61,7 @@ class FamiliasDialog(QDialog):
                      "aplican al pulsar «Guardar cambios». Afectan al bot (aportes familiares) y a "
                      "los balances del cierre de año.")
         sub.setWordWrap(True)
-        sub.setStyleSheet("color:#6B7280;font-size:13px;")
+        sub.setStyleSheet("color:#6b7280;font-size:13px;")
         raiz.addWidget(sub)
 
         cuerpo = QHBoxLayout()
@@ -70,16 +70,16 @@ class FamiliasDialog(QDialog):
         self.lista = QListWidget()
         self.lista.setFixedWidth(280)
         self.lista.setStyleSheet(
-            "QListWidget{border:1px solid #E5E7EB;border-radius:10px;background:white;font-size:15px;}"
-            "QListWidget::item{padding:10px 12px;border-bottom:1px solid #F3F4F6;}"
-            "QListWidget::item:selected{background:#DBEAFE;color:#1a365d;font-weight:bold;}")
+            "QListWidget{border:1px solid #e5e7eb;border-radius:10px;background:white;font-size:15px;}"
+            "QListWidget::item{padding:10px 12px;border-bottom:1px solid #f3f4f6;}"
+            "QListWidget::item:selected{background:#dbeafe;color:#1a365d;font-weight:bold;}")
         self.lista.currentRowChanged.connect(lambda _: self._pintar_socios())
         izq.addWidget(self.lista, 1)
-        b_nueva = _boton("＋ Nueva familia", "#D97706", "#C77C02")
+        b_nueva = _boton("＋ Nueva familia", "#b45309", "#b45309")
         b_nueva.clicked.connect(self._nueva)
-        self.b_renombrar = _boton("Renombrar", "#6B7280", "#4B5563")
+        self.b_renombrar = _boton("Renombrar", "#6b7280", "#4b5563")
         self.b_renombrar.clicked.connect(self._renombrar)
-        self.b_eliminar = _boton("Eliminar familia", "#B91C1C", "#991B1B")
+        self.b_eliminar = _boton("Eliminar familia", "#b91c1c", "#b91c1c")
         self.b_eliminar.clicked.connect(self._eliminar)
         izq.addWidget(b_nueva)
         fila = QHBoxLayout()
@@ -123,11 +123,11 @@ class FamiliasDialog(QDialog):
 
         pie = QHBoxLayout()
         self.lbl_cambios = QLabel()
-        self.lbl_cambios.setStyleSheet("font-size:13px;color:#92400E;")
+        self.lbl_cambios.setStyleSheet("font-size:13px;color:#78350f;")
         pie.addWidget(self.lbl_cambios, 1)
-        cancelar = _boton("Cerrar", "#6B7280", "#4B5563")
+        cancelar = _boton("Cerrar", "#6b7280", "#4b5563")
         cancelar.clicked.connect(self._cerrar)
-        self.b_guardar = _boton("Guardar cambios", "#16A34A", "#15803D")
+        self.b_guardar = _boton("Guardar cambios", "#15803d", "#15803d")
         self.b_guardar.clicked.connect(self._on_guardar)
         pie.addWidget(cancelar)
         pie.addWidget(self.b_guardar)

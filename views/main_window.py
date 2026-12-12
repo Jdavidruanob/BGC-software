@@ -20,7 +20,7 @@ from config import set_anio_vista, fiscal_year_actual
 from utils.message_boxes import show_warning
 import entorno
 
-NAV_ICON_INACTIVO = "#94a3b8"   # slate-400: gris desactivado
+NAV_ICON_INACTIVO = "#cbd5e1"   # gris azulado claro (8:1 sobre la barra azul)
 NAV_ICON_ACTIVO = PRIMARY_COLOR  # azul oscuro (sobre la pastilla blanca)
 
 class MainWindow(QMainWindow):
@@ -41,12 +41,14 @@ class MainWindow(QMainWindow):
         # --- Widget central ---
         central_widget = QWidget()
         main_layout = QVBoxLayout()
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
 
         # ----- Top Bar -----
         top_bar = QWidget()
         top_bar.setObjectName("TopBar")
         top_layout = QHBoxLayout()
-        top_layout.setContentsMargins(80, 17.5, 80, 17.5) # Margen Topbar, right, top, left, bottom
+        top_layout.setContentsMargins(40, 12, 40, 12) # Margen Topbar, right, top, left, bottom
 
        # ----- Logo con QSvgWidget (Vectorial y Nítido) -----
         logo_relative_path = "logo/BGC_logo_noche.svg"

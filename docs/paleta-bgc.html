@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paleta BGC</title>
+<style>
+:root{--azul-900:#12294a;--azul-800:#1a365d;--azul-700:#2a4a80;--azul-600:#2563eb;--azul-100:#dbeafe;--azul-50:#eff6ff;
+--verde-700:#15803d;--verde-800:#166534;--verde-100:#dcfce7;--rojo-700:#b91c1c;--rojo-100:#fee2e2;--ambar-700:#b45309;--ambar-100:#fef3c7;
+--negro:#111827;--g700:#374151;--g600:#4b5563;--g500:#6b7280;--g300:#d1d5db;--g200:#e5e7eb;--g100:#f3f4f6;--blanco:#fff}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:var(--g100);color:var(--negro)}
+header{background:var(--azul-800);color:#fff;padding:24px 32px;border-bottom:3px solid var(--azul-900)}
+header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#cbd5e1}
+main{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+h2{font-size:18px;margin:32px 0 12px;color:var(--azul-800)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.sw{background:#fff;border:1px solid var(--g200);border-radius:10px;overflow:hidden}
+.sw .c{height:72px;display:flex;align-items:flex-end;padding:8px 10px;font-weight:700;font-size:13px}
+.sw .i{padding:8px 10px;font-size:13px}.sw .i b{display:block}.sw .i span{color:var(--g600)}
+.card{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid transparent;border-radius:6px;padding:9px 16px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer}
+.p{background:var(--azul-800);color:#fff}.ok{background:var(--verde-700);color:#fff}.dg{background:var(--rojo-700);color:#fff}
+.s{background:#fff;color:var(--azul-600);border-color:var(--azul-600)}.n{background:#fff;color:var(--g700);border-color:var(--g300)}
+.tag{border-radius:999px;padding:3px 12px;font-size:12px;font-weight:700}
+.mock{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.nav{background:var(--azul-800);border-bottom:3px solid var(--azul-900);padding:10px 16px;border-radius:10px 10px 0 0;display:flex;gap:6px;align-items:center}
+.nav span{color:#cbd5e1;padding:7px 14px;border-radius:12px;font-weight:600}.nav .a{background:#fff;color:var(--azul-800);font-weight:800}
+table{width:100%;border-collapse:collapse}th{background:var(--g100);color:var(--g700);text-align:right;padding:10px;border-bottom:2px solid var(--azul-800);font-size:13px}
+th:first-child,td:first-child{text-align:left}td{padding:10px;text-align:right;border-bottom:1px solid var(--g200)}tr:nth-child(even) td{background:#f9fafb}
+input{width:100%;padding:10px;border:1px solid var(--g300);border-radius:6px;font:15px Inter,system-ui}input::placeholder{color:var(--g500)}
+.kpi{border-left:6px solid var(--azul-800)}.kpi small{color:var(--g600)}.kpi strong{display:block;font-size:26px;color:var(--azul-800)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bad{color:#9ca3af}.badb{background:#F9A825;color:#fff}
+@media(max-width:720px){.mock,.cmp{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Paleta BGC — propuesta</h1><p>Azul de marca + verde de acción. Contrastes medidos (WCAG AA = 4.5:1)</p></header>
+<main>
+<h2>Marca (azul)</h2><div class="grid" id="g1"></div>
+<h2>Verde, estado y neutros</h2><div class="grid" id="g2"></div>
+
+<h2>Botones y etiquetas</h2>
+<div class="card"><div class="row">
+<button class="btn p">Primario</button><button class="btn ok">Registrar (confirmar)</button><button class="btn s">Secundario</button>
+<button class="btn n">Neutro</button><button class="btn dg">Eliminar</button>
+<span class="tag" style="background:var(--verde-100);color:var(--verde-800)">Aplicado</span>
+<span class="tag" style="background:var(--ambar-100);color:#78350f">Pendiente</span>
+<span class="tag" style="background:var(--rojo-100);color:#991b1b">Error</span></div></div>
+
+<h2>Así se vería (Inicio / Socios)</h2>
+<div class="mock"><div>
+<div class="nav"><b style="color:#fff;margin-right:14px">BGC</b><span class="a">Inicio</span><span>Auxiliar</span><span>Socios</span><span>Datos</span><span>Cierre</span></div>
+<div class="card" style="border-radius:0 0 10px 10px">
+<div class="row" style="margin-bottom:12px"><button class="btn ok">Nuevo Socio</button><button class="btn s">Crédito manual</button><button class="btn n">Familias</button></div>
+<input placeholder="Buscar socio por nombre o apellido" style="margin-bottom:12px">
+<table><tr><th>Socio</th><th>Saldo aportes</th><th>Saldo crédito</th></tr>
+<tr><td>Alicia Flórez Castro</td><td>$11.100.000</td><td style="color:var(--g500)">$0</td></tr>
+<tr><td>Álvaro Lizardo Burbano</td><td>$10.186.000</td><td style="color:var(--ambar-700);font-weight:600">$9.000.000</td></tr>
+<tr><td>Ana Milena García</td><td>$9.224.200</td><td style="color:var(--ambar-700);font-weight:600">$48.170.000</td></tr></table></div></div>
+<div style="display:grid;gap:14px;align-content:start">
+<div class="card kpi"><small>Saldo en caja</small><strong>$45.636.385</strong></div>
+<div class="card kpi" style="border-left-color:var(--verde-700)"><small>Aportes del año</small><strong style="color:var(--verde-700)">$12.400.000</strong></div>
+<div class="card" style="background:var(--ambar-100);border-color:#f59e0b;color:#78350f"><b>Modo simulación activo</b><br>Las fechas no son las de hoy.</div></div></div>
+
+<h2>Antes vs. después (contraste)</h2>
+<div class="cmp"><div class="card"><b>Hoy</b><p class="bad">Suma de los recibos del año (#9CA3AF, 2.5:1)</p><button class="btn badb">Calcular Utilidades (2.0:1)</button></div>
+<div class="card"><b>Propuesto</b><p style="color:var(--g600)">Suma de los recibos del año (#4B5563, 7.6:1)</p><button class="btn p">Calcular Utilidades (12.1:1)</button></div></div>
+</main>
+<script>
+function lum(h){h=h.slice(1);const f=c=>{c/=255;return c<=.03928?c/12.92:((c+.055)/1.055)**2.4};const[r,g,b]=[0,2,4].map(i=>f(parseInt(h.substr(i,2),16)));return .2126*r+.7152*g+.0722*b}
+function cr(a,b){const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
+const G1=[["azul-900","#12294a","Borde de la barra"],["azul-800","#1a365d","MARCA: barra, primario"],["azul-700","#2a4a80","Hover del primario"],["azul-600","#2563eb","Enlaces, foco, secundario"],["azul-100","#dbeafe","Fila seleccionada"],["azul-50","#eff6ff","Resalte suave"]];
+const G2=[["verde-700","#15803d","Confirmar / éxito"],["verde-800","#166534","Texto sobre verde claro"],["verde-100","#dcfce7","Fondo de éxito"],["rojo-700","#b91c1c","Eliminar / error"],["rojo-100","#fee2e2","Fondo de error"],["ambar-700","#b45309","Aviso / pendiente"],["ambar-100","#fef3c7","Fondo de aviso"],["negro","#111827","Texto principal"],["gris-700","#374151","Texto secundario"],["gris-600","#4b5563","Etiquetas"],["gris-500","#6b7280","Mínimo auxiliar"],["gris-400","#8b95a1","Bordes de campos y scroll (3:1)"],["gris-300","#d1d5db","Bordes suaves"],["gris-200","#e5e7eb","Divisores"],["gris-100","#f3f4f6","Fondo de página"]];
+function draw(id,L){document.getElementById(id).innerHTML=L.map(([n,h,u])=>{const w=cr(h,"#ffffff"),k=cr(h,"#000000"),t=w>=k?"#fff":"#000";const best=Math.max(w,k);return `<div class="sw"><div class="c" style="background:${h};color:${t}">${n}</div><div class="i"><b>${h}</b><span>${u}</span><br><span>${w.toFixed(1)}:1 con blanco ${w>=4.5?"✓":""}</span></div></div>`}).join("")}
+draw("g1",G1);draw("g2",G2);
+</script></body></html>

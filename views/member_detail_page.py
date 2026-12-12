@@ -155,7 +155,7 @@ class MemberDetailPage(QWidget):
 
         return widget
 
-    def create_rounded_avatar(self, photo_path, size=175, border=3, border_color="#153A66"):
+    def create_rounded_avatar(self, photo_path, size=175, border=3, border_color="#1a365d"):
         inner_diameter = size - 2 * border
         pixmap = QPixmap(photo_path).scaled(
             inner_diameter, inner_diameter,

@@ -60,7 +60,7 @@ class MemberCard(QPushButton):  # Clickeable para futuras vistas de detalle
         load_styles(self, qss_path) # Cargar estilos desde el archivo QSS
 
 
-    def create_rounded_avatar(self, photo_path, size=135, border=3, border_color="#153A66"):
+    def create_rounded_avatar(self, photo_path, size=135, border=3, border_color="#1a365d"):
         inner_diameter = size - 2 * border
         pixmap = QPixmap(photo_path).scaled(
             inner_diameter, inner_diameter,

@@ -51,7 +51,7 @@ class MembersPage(QWidget):
         self._all_members = []   # lista completa de dicts (para filtrar en memoria)
 
         main_layout = QVBoxLayout()
-        main_layout.setContentsMargins(60, 28, 60, 28)
+        main_layout.setContentsMargins(32, 24, 32, 20)
         main_layout.setSpacing(16)
 
         # --- Encabezado de la sección ---

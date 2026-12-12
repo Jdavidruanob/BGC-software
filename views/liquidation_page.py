@@ -161,25 +161,25 @@ class CreditLiquidationPage(QWidget):
 
                 # LÓGICA DE ESTADO
                 estado_text = "Pendiente"
-                color_texto = QColor("#333333") # Negro suave por defecto
+                color_texto = QColor("#1f2937") # Negro suave por defecto
                 es_bold = False
 
                 if f_pago:
                     # PAGADA: Verde y solo fecha
                     estado_text = f_pago
-                    color_texto = QColor("#2E7D32") # Verde
+                    color_texto = QColor("#15803d") # Verde
                     es_bold = True
                 elif exenta:
                     # MARCADA A MANO: nunca se muestra ni se trata como vencida
                     estado_text = "Pendiente (marcada)"
-                    color_texto = QColor("#1565C0") # Azul
+                    color_texto = QColor("#2a4a80") # Azul
                     es_bold = True
                 else:
                     # NO PAGADA
                     if esta_vencida(fecha_referencia, hoy):
                         # VENCIDA: Rojo
                         estado_text = "VENCIDA"
-                        color_texto = QColor("#D32F2F") # Rojo
+                        color_texto = QColor("#b91c1c") # Rojo
                         es_bold = True
                     else:
                         # PENDIENTE: Negro
