@@ -29,7 +29,7 @@ class CreditLiquidationPage(QWidget):
         self.setWindowTitle("Liquidación del Crédito")
 
         main_layout = QVBoxLayout()
-        main_layout.setContentsMargins(80, 30, 80, 30)
+        main_layout.setContentsMargins(32, 24, 32, 24)
         main_layout.setSpacing(15)
 
         # Top bar
@@ -40,16 +40,16 @@ class CreditLiquidationPage(QWidget):
 
         back_btn = back_button(lambda: self.main_window.show_view(f"member_detail_{member_id}"))
 
-        title = QLabel("🧾 Liquidación del Crédito")
+        title = QLabel("Liquidación del Crédito")
         title.setObjectName("liqTitle")
 
-        edit_btn = QPushButton("✏️ Editar cuotas")
-        edit_btn.setObjectName("liqBackButton")
+        edit_btn = QPushButton("Editar cuotas")
+        edit_btn.setObjectName("liqEditButton")
         edit_btn.setCursor(Qt.PointingHandCursor)
         edit_btn.clicked.connect(self.editar_cuotas)
 
-        generate_btn = QPushButton("📄 Generar liquidación actual")
-        generate_btn.setObjectName("liqBackButton")
+        generate_btn = QPushButton("Generar liquidación actual")
+        generate_btn.setObjectName("liqGenButton")
         generate_btn.setCursor(Qt.PointingHandCursor)
         generate_btn.clicked.connect(self.generar_liquidacion_actual)
 
@@ -114,6 +114,8 @@ class CreditLiquidationPage(QWidget):
                       "(no se muestra como VENCIDA y un abono a capital no la cobra). "
                       "Doble clic otra vez para devolverla a la normalidad.")
         hint.setObjectName("liqInfoLabel")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#4b5563;font-size:13px;")
         main_layout.addWidget(hint)
 
         main_layout.addWidget(self.table)

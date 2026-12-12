@@ -91,6 +91,8 @@ class MemberDetailPage(QWidget):
             photo_path = DEFAULT_PHOTO
 
         avatar_pixmap = self.create_rounded_avatar(photo_path, size=175, border=3, border_color=PRIMARY_COLOR)
+        if not member["photo_path"] or not os.path.exists(member["photo_path"]):
+            avatar_pixmap = self._avatar_iniciales(f"{member['nombres']} {member['apellidos']}", 175)
         photo_label.setPixmap(avatar_pixmap)
 
         avatar_layout.addWidget(photo_label)
@@ -154,6 +156,28 @@ class MemberDetailPage(QWidget):
         widget.setLayout(layout)
 
         return widget
+
+    def _avatar_iniciales(self, nombre, size):
+        """Círculo con las iniciales del socio cuando no tiene foto."""
+        from PySide6.QtGui import QFont
+        from PySide6.QtCore import QRect
+        pm = QPixmap(size, size)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(PRIMARY_COLOR), 3))
+        p.setBrush(QColor("#dbeafe"))
+        p.drawEllipse(2, 2, size - 4, size - 4)
+        partes = [x for x in nombre.split() if x]
+        ini = (partes[0][0] + (partes[1][0] if len(partes) > 1 else "")).upper() if partes else "?"
+        f = QFont()
+        f.setBold(True)
+        f.setPixelSize(int(size * 0.36))
+        p.setFont(f)
+        p.setPen(QColor(PRIMARY_COLOR))
+        p.drawText(QRect(0, 0, size, size), Qt.AlignCenter, ini)
+        p.end()
+        return pm
 
     def create_rounded_avatar(self, photo_path, size=175, border=3, border_color="#1a365d"):
         inner_diameter = size - 2 * border
@@ -250,6 +274,10 @@ class MemberDetailPage(QWidget):
 
         credits = self.db_manager.get_active_credits_by_member(self.member_id)
 
+        titulo = QLabel(f"Créditos activos ({len(credits)})" if credits else "Créditos activos")
+        titulo.setObjectName("creditsTitle")
+        layout.addWidget(titulo)
+
         if credits:
             for credit in credits:
                 # Asegúrate de que CreditCardWidget se inicialice correctamente.
@@ -270,6 +298,7 @@ class MemberDetailPage(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame) # Estético: Quitar el borde del scroll area
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         
         # El QScrollArea debe establecer el 'container' como su widget.
         scroll.setWidget(container) 

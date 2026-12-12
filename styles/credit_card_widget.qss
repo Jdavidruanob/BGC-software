@@ -28,6 +28,14 @@ QLabel#creditInfo { /* Tu estilo original para creditInfo, lo mantenemos por si 
     background-color: transparent;
 }
 
+QLabel#creditSeeMore {
+    font-size: 14px;
+    font-weight: 700;
+    color: #15803d;
+    background: transparent;
+}
+QFrame#CreditCardWidget:hover QLabel#creditSeeMore { color: #166534; }
+
 /* Opcional: Estilo para el panel contenedor si lo necesitas */
 /* Suponiendo que tu create_right_panel tiene un QScrollArea con un QWidget dentro */
 /* Puedes darle un fondo o padding a ese QWidget para que no se vea el fondo blanco de las tarjetas si el panel es gris */

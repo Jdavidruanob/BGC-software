@@ -97,3 +97,10 @@
     font-size: 16px;
     color: #374151;
 }
+
+QLabel#creditsTitle {
+    font-size: 18px;
+    font-weight: 800;
+    color: #1a365d;
+    padding: 2px 2px 6px 2px;
+}

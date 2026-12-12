@@ -69,15 +69,16 @@ QLabel#opSaldo {
 QLabel#opMonto[montoTipo="positivo"] { color: #15803d; }
 QLabel#opMonto[montoTipo="negativo"] { color: #b91c1c; }
 
-/* Área de filtros: barra clara con inputs blancos */
+/* Área de filtros: panel azul de marca con campos blancos y acción en verde */
 #filtersFrame {
-    background-color: #ffffff;
-    border: 1px solid #d1d5db;
+    background-color: %(PRIMARY_COLOR)s;
+    border: none;
+    border-bottom: 4px solid #15803d;
     border-radius: 12px;
     margin-bottom: 14px;
 }
 #filtersFrame QLabel {
-    color: #374151;
+    color: #e5e7eb;
     font-size: 14px;
     font-weight: 600;
     background: transparent;
@@ -86,7 +87,7 @@ QLabel#opMonto[montoTipo="negativo"] { color: #b91c1c; }
 #filtersFrame QComboBox,
 #filtersFrame QDateEdit {
     background: #ffffff;
-    border: 1.5px solid #8b95a1;
+    border: 2px solid #ffffff;
     border-radius: 8px;
     padding: 7px 12px;
     color: #111827;
@@ -97,38 +98,39 @@ QLabel#opMonto[montoTipo="negativo"] { color: #b91c1c; }
 #filtersFrame QLineEdit:focus,
 #filtersFrame QComboBox:focus,
 #filtersFrame QDateEdit:focus {
-    border: 2px solid #2563eb;
+    border: 2px solid #86efac;
 }
 #filtersTitle {
     font-size: 18px;
     font-weight: bold;
-    color: #1a365d;
+    color: #ffffff;
     margin-bottom: 10px;
 }
 QPushButton#applyFiltersButton {
-    background: %(PRIMARY_COLOR)s;
+    background: #15803d;
     color: #ffffff;
     border-radius: 8px;
     font-weight: bold;
     font-size: 15px;
-    padding: 9px 20px;
-    border: none;
+    padding: 9px 22px;
+    border: 2px solid #15803d;
     margin-left: 8px;
 }
 QPushButton#applyFiltersButton:hover {
-    background: %(PRIMARY_HOVER_COLOR)s;
+    background: #166534;
+    border-color: #166534;
 }
 QPushButton#clearFiltersButton {
-    background: #ffffff;
-    color: #374151;
+    background: transparent;
+    color: #ffffff;
     border-radius: 8px;
     font-weight: bold;
     font-size: 15px;
     padding: 8px 18px;
-    border: 1.5px solid #8b95a1;
+    border: 2px solid #94a3b8;
     margin-left: 8px;
 }
 QPushButton#clearFiltersButton:hover {
-    background: #f3f4f6;
-    border-color: #374151;
+    background: #2a4a80;
+    border-color: #ffffff;
 }

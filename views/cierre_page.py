@@ -63,8 +63,8 @@ _ESTILO_TABLA = (
     "border-radius:8px;font-size:14px;color:#111827;}"
     "QTableWidget::item{padding:4px 12px;}"
     "QTableWidget::item:selected{background:#dbeafe;color:#111827;}"
-    "QHeaderView::section{background:#1a365d;color:white;font-weight:bold;font-size:14px;"
-    "padding:6px 12px;border:none;border-right:1px solid #2a4a80;}")
+    "QHeaderView::section{background:#f3f4f6;color:#1f2937;font-weight:bold;font-size:14px;"
+    "padding:8px 12px;border:none;border-bottom:2px solid #1a365d;}")
 
 
 def _tabla(columnas, estirar=0, derecha=()):
@@ -154,8 +154,8 @@ class CierrePage(QWidget):
             "color:#374151;outline:none;}"
             "QListWidget::item{padding:14px 12px;border-bottom:1px solid #f3f4f6;}"
             "QListWidget::item:hover{background:#f3f4f6;}"
-            "QListWidget::item:selected{background:#dbeafe;color:#1a365d;font-weight:bold;"
-            "border-left:4px solid #1a365d;}")
+            "QListWidget::item:selected{background:#dcfce7;color:#166534;font-weight:bold;"
+            "border-left:4px solid #15803d;}")
         for p in self.PASOS:
             self.menu.addItem(QListWidgetItem(p))
         self.menu.currentRowChanged.connect(self._ir_a)
@@ -338,7 +338,7 @@ class CierrePage(QWidget):
         self.f_valor.setAlignment(Qt.AlignRight)
         self.f_valor.setMaximumWidth(140)
         self.f_valor.textEdited.connect(lambda t: self._miles(self.f_valor, t))
-        b_add = _boton("Agregar gasto", AMBAR, "#b45309")
+        b_add = _boton("Agregar gasto", VERDE, "#166534")
         b_add.clicked.connect(self._agregar_gasto)
         b_del = _boton("Eliminar seleccionado", "#6b7280", "#4b5563")
         b_del.clicked.connect(self._eliminar_gasto)
@@ -348,7 +348,7 @@ class CierrePage(QWidget):
         pie = QHBoxLayout()
         self.lbl_conf = QLabel()
         self.lbl_conf.setStyleSheet("font-size:13px;color:#374151;")
-        self.btn_conf = _boton("Confirmar: no hay más gastos", VERDE, "#15803d")
+        self.btn_conf = _boton("Confirmar: no hay más gastos", VERDE, "#166534")
         self.btn_conf.clicked.connect(self._confirmar_gastos)
         pie.addWidget(self.lbl_conf, 1)
         pie.addWidget(self.btn_conf)
@@ -516,7 +516,7 @@ class CierrePage(QWidget):
         self.lbl_docs.setStyleSheet("font-size:14px;font-weight:bold;")
         lay.addWidget(self.lbl_docs)
         fila = QHBoxLayout()
-        self.btn_generar = _boton("Generar documentos del cierre", AMBAR, "#b45309")
+        self.btn_generar = _boton("Generar documentos del cierre", VERDE, "#166534")
         self.btn_generar.clicked.connect(self._generar_docs)
         self.btn_carpeta = _boton("Abrir carpeta de documentos", "#6b7280", "#4b5563")
         self.btn_carpeta.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.carpeta)))

@@ -34,7 +34,7 @@ QToolTip {
 /* Barra superior */
 QWidget#TopBar {
     background-color: %(PRIMARY_COLOR)s;
-    border-bottom: 3px solid #12294a;
+    border-bottom: 3px solid #22c55e;
 }
 
 /* Botones de navegación: transparentes sobre el azul, tipo "pill" */

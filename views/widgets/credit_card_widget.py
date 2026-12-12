@@ -25,7 +25,7 @@ class CreditCardWidget(QFrame):
         main_v_layout.setAlignment(Qt.AlignCenter) # Centra el contenido verticalmente
 
         content_h_layout = QHBoxLayout() # Usamos QHBoxLayout para los elementos de texto
-        content_h_layout.setSpacing(25) # Espaciado entre los diferentes datos (Letra, Capital, etc.)
+        content_h_layout.setSpacing(16) # Espaciado entre los diferentes datos (Letra, Capital, etc.)
         content_h_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter) # Alinea a la izquierda y centra verticalmente
 
         # --- Creación de los QLabel con el formato deseado y sin íconos ---
@@ -35,9 +35,9 @@ class CreditCardWidget(QFrame):
         # Elimina los íconos y usa un formato conciso
         # Letra: x  Capital: x  Interes: x No cuotas: x
         summary_text = (
-            f"<span style='font-weight: bold; color: #1a365d;'>Letra:</span> {self.letra} &nbsp;&nbsp;&nbsp;"
-            f"<span style='font-weight: bold; color: #1a365d;'>Capital:</span> ${format_miles_colombian_int(capital)} &nbsp;&nbsp;&nbsp;"
-            f"<span style='font-weight: bold; color: #1a365d;'>Interés:</span> {interes * 100:.2f}% &nbsp;&nbsp;&nbsp;"
+            f"<span style='font-weight: bold; color: #1a365d;'>Letra:</span> {self.letra} &nbsp;&nbsp;"
+            f"<span style='font-weight: bold; color: #1a365d;'>Capital:</span> ${format_miles_colombian_int(capital)} &nbsp;&nbsp;"
+            f"<span style='font-weight: bold; color: #1a365d;'>Interés:</span> {interes * 100:.2f}% &nbsp;&nbsp;"
             f"<span style='font-weight: bold; color: #1a365d;'>Cuotas:</span> {cuotas}"
         )
         
@@ -48,6 +48,9 @@ class CreditCardWidget(QFrame):
         # Agrega el label al layout horizontal
         content_h_layout.addWidget(lbl_summary)
         content_h_layout.addStretch() # Empuja el texto hacia la izquierda
+        ver = QLabel("Ver  ›")
+        ver.setObjectName("creditSeeMore")
+        content_h_layout.addWidget(ver)
 
         # Agrega el layout horizontal al layout vertical principal
         main_v_layout.addLayout(content_h_layout)

@@ -107,7 +107,7 @@ QCheckBox#ChkPapeleria::indicator:hover, QCheckBox#ChkMora::indicator:hover {
 }
 QCheckBox#ChkPapeleria::indicator:checked, QCheckBox#ChkMora::indicator:checked {
     background-color: white;
-    border: 1px solid #2563eb;
+    border: 2px solid #15803d;
     image: url(%(ASSETS_DIR)s/icons/check.svg);
 }
 

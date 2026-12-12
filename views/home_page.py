@@ -395,7 +395,7 @@ class HomePage(QWidget):
         bl.setSpacing(6) # Espaciado un poco más ajustado
 
         # Función helper mejorada con indentación
-        def add_row(label, value, is_bold=False, is_subitem=False):
+        def add_row(label, value, is_bold=False, is_subitem=False, destacado=False):
             row = QHBoxLayout()
             row.setContentsMargins(0, 0, 0, 0)
             
@@ -406,6 +406,9 @@ class HomePage(QWidget):
             # Valor
             val_lbl = QLabel(value)
             val_lbl.setObjectName("summaryValueBold") # Estilo negrita grande
+            if destacado:
+                val_lbl.setObjectName("summaryValueMain")   # cifra clave en verde
+                lbl_text.setStyleSheet("font-weight: 700; font-size: 15px;")
             
 
             row.addStretch()
@@ -413,7 +416,7 @@ class HomePage(QWidget):
             bl.addLayout(row)
 
         # --- Filas ---
-        add_row("Saldo en Caja:", f"$ {format_miles_colombian_int(saldo_caja)}", is_bold=True)
+        add_row("Saldo en Caja:", f"$ {format_miles_colombian_int(saldo_caja)}", is_bold=True, destacado=True)
         
         # Sección Admin con desglose
         if caja_menor:

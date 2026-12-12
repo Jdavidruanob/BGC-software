@@ -3,11 +3,11 @@ from PySide6.QtWidgets import (
     QTableWidget, QTableWidgetItem, QHeaderView, QLineEdit, QComboBox,
     QDateEdit, QMenu, QMessageBox
 )
-from PySide6.QtCore import Qt, QDate
+from PySide6.QtCore import Qt, QDate, QSize
 from PySide6.QtGui import QIntValidator # ¡Asegúrate de que QIntValidator esté importado!
 import os
 
-from config import load_svg_icon, numero_de_recibo, id_de_numero, get_base_recibos, load_styles, format_miles_colombian_int, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR, RECIBOS_OUTPUT_DIR, get_anio_vista, fiscal_year_bounds
+from config import load_svg_icon_tinted, numero_de_recibo, id_de_numero, get_base_recibos, load_styles, format_miles_colombian_int, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR, RECIBOS_OUTPUT_DIR, get_anio_vista, fiscal_year_bounds
 from utils.sync_recibos import sincronizar_recibos
 from utils.message_boxes import show_info
 
@@ -115,7 +115,7 @@ class AssistantPage(QWidget):
         # Refrescar: recarga la lista y baja al computador los recibos que el
         # bot haya generado y que aún no estén en la carpeta.
         self.refresh_btn = QPushButton("  Refrescar")
-        self.refresh_btn.setIcon(load_svg_icon("icons/refresh.svg"))
+        self.refresh_btn.setIcon(load_svg_icon_tinted("icons/refresh.svg", "#ffffff", QSize(24, 24)))
         self.refresh_btn.setObjectName("clearFiltersButton")
         self.refresh_btn.clicked.connect(self.on_refrescar)
         socio_buttons_layout.addWidget(self.refresh_btn)
