@@ -134,6 +134,20 @@ QPushButton[class="modeButton"][active="true"][mode="egreso"] {
     color: #b91c1c;
 }
 
+/* Flecha única para todos los desplegables */
+QComboBox::drop-down, QDateEdit::drop-down {
+    border: none;
+    width: 28px;
+}
+QComboBox::down-arrow, QDateEdit::down-arrow {
+    image: url(%(ASSETS_DIR)s/icons/chevron-down.svg);
+    width: 14px;
+    height: 14px;
+}
+QComboBox:focus {
+    border-color: #2563eb;
+}
+
 /* Dropdown de QComboBox */
 QComboBox QAbstractItemView {
     font-size: 16px;

@@ -75,8 +75,10 @@ class UpdateBanner(QWidget):
             "#UpdateBannerLabel { color: #78350f; font-weight: 600; }"
             "#UpdateBannerButton { background-color: #b45309; color: white;"
             " border: none; padding: 6px 14px; border-radius: 6px; font-weight: 600; }"
+            "#UpdateBannerButton:hover { background-color: #78350f; }"
             "#UpdateBannerDismiss { background-color: transparent; color: #78350f;"
-            " border: none; padding: 6px 10px; }"
+            " border: none; padding: 6px 10px; border-radius: 6px; }"
+            "#UpdateBannerDismiss:hover { background-color: #fde68a; }"
         )
 
         self.hide()  # oculto hasta que se confirme que hay actualización

@@ -45,6 +45,20 @@ def _boton(texto, color=AZUL, hover="#2a4a80"):
     return b
 
 
+_BTN_SEC = ("QPushButton{background:#ffffff;color:#1a365d;font-size:14px;font-weight:bold;"
+            "padding:8px 16px;border-radius:8px;border:2px solid #8b95a1;}"
+            "QPushButton:hover{background:#f3f4f6;border-color:#1a365d;}"
+            "QPushButton:disabled{color:#8b95a1;border-color:#d1d5db;}")
+
+
+def _boton_sec(texto):
+    """Botón secundario (contorno): acciones que no confirman nada."""
+    b = QPushButton(texto)
+    b.setCursor(Qt.PointingHandCursor)
+    b.setStyleSheet(_BTN_SEC)
+    return b
+
+
 def _titulo(texto, sub=None):
     box = QVBoxLayout()
     t = QLabel(texto)
@@ -340,7 +354,7 @@ class CierrePage(QWidget):
         self.f_valor.textEdited.connect(lambda t: self._miles(self.f_valor, t))
         b_add = _boton("Agregar gasto")
         b_add.clicked.connect(self._agregar_gasto)
-        b_del = _boton("Eliminar seleccionado", "#6b7280", "#4b5563")
+        b_del = _boton_sec("Eliminar seleccionado")
         b_del.clicked.connect(self._eliminar_gasto)
         for w in (self.f_fecha, self.f_motivo, self.f_valor, b_add, b_del):
             form.addWidget(w, 1 if w is self.f_motivo else 0)
@@ -518,7 +532,7 @@ class CierrePage(QWidget):
         fila = QHBoxLayout()
         self.btn_generar = _boton("Generar documentos del cierre")
         self.btn_generar.clicked.connect(self._generar_docs)
-        self.btn_carpeta = _boton("Abrir carpeta de documentos", "#6b7280", "#4b5563")
+        self.btn_carpeta = _boton_sec("Abrir carpeta de documentos")
         self.btn_carpeta.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.carpeta)))
         fila.addWidget(self.btn_generar)
         fila.addWidget(self.btn_carpeta)
@@ -570,7 +584,7 @@ class CierrePage(QWidget):
         self.edit_cerrar = QLineEdit()
         self.edit_cerrar.setMaximumWidth(140)
         self.edit_cerrar.textChanged.connect(lambda _: self._validar_cerrar())
-        self.btn_aplicar = _boton("Aplicar cierre y empezar el año nuevo", ROJO, "#b91c1c")
+        self.btn_aplicar = _boton("Aplicar cierre y empezar el año nuevo", ROJO, "#991b1b")
         self.btn_aplicar.clicked.connect(self._aplicar)
         fila.addWidget(self.lbl_cerrar)
         fila.addWidget(self.edit_cerrar)

@@ -84,7 +84,7 @@ class UtilidadesDialog(QDialog):
 
         botones = QHBoxLayout()
         if generar_excel is not None:
-            btn_excel = QPushButton("📥  Descargar Estado de cuentas (Excel)")
+            btn_excel = QPushButton("Descargar Estado de cuentas (Excel)")
             btn_excel.setCursor(Qt.PointingHandCursor)
             btn_excel.setMinimumHeight(40)
             btn_excel.setStyleSheet(

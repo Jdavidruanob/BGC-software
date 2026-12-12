@@ -13,14 +13,28 @@ _BTN = ("QPushButton{{background:{c};color:white;font-size:14px;font-weight:bold
 _TABLA = ("QTableWidget{background:white;alternate-background-color:#f3f4f6;border:1px solid #e5e7eb;"
           "border-radius:8px;font-size:14px;color:#111827;}QTableWidget::item{padding:4px 10px;}"
           "QTableWidget::item:selected{background:#dbeafe;color:#111827;}"
-          "QHeaderView::section{background:#1a365d;color:white;font-weight:bold;font-size:14px;"
-          "padding:6px 12px;border:none;}")
+          "QHeaderView::section{background:#f3f4f6;color:#1f2937;font-weight:bold;font-size:14px;"
+          "padding:8px 12px;border:none;border-bottom:2px solid #1a365d;}")
 
 
 def _boton(texto, color="#1a365d", hover="#2a4a80"):
     b = QPushButton(texto)
     b.setCursor(Qt.PointingHandCursor)
     b.setStyleSheet(_BTN.format(c=color, h=hover))
+    return b
+
+
+_BTN_SEC = ("QPushButton{background:#ffffff;color:#1a365d;font-size:14px;font-weight:bold;"
+            "padding:8px 16px;border-radius:8px;border:2px solid #8b95a1;}"
+            "QPushButton:hover{background:#f3f4f6;border-color:#1a365d;}"
+            "QPushButton:disabled{color:#8b95a1;border-color:#d1d5db;}")
+
+
+def _boton_sec(texto):
+    """Botón secundario (contorno): acciones que no confirman nada."""
+    b = QPushButton(texto)
+    b.setCursor(Qt.PointingHandCursor)
+    b.setStyleSheet(_BTN_SEC)
     return b
 
 
@@ -75,11 +89,11 @@ class FamiliasDialog(QDialog):
             "QListWidget::item:selected{background:#dbeafe;color:#1a365d;font-weight:bold;}")
         self.lista.currentRowChanged.connect(lambda _: self._pintar_socios())
         izq.addWidget(self.lista, 1)
-        b_nueva = _boton("＋ Nueva familia", "#b45309", "#b45309")
+        b_nueva = _boton("＋ Nueva familia")
         b_nueva.clicked.connect(self._nueva)
-        self.b_renombrar = _boton("Renombrar", "#6b7280", "#4b5563")
+        self.b_renombrar = _boton_sec("Renombrar")
         self.b_renombrar.clicked.connect(self._renombrar)
-        self.b_eliminar = _boton("Eliminar familia", "#b91c1c", "#b91c1c")
+        self.b_eliminar = _boton("Eliminar familia", "#b91c1c", "#991b1b")
         self.b_eliminar.clicked.connect(self._eliminar)
         izq.addWidget(b_nueva)
         fila = QHBoxLayout()
@@ -125,9 +139,9 @@ class FamiliasDialog(QDialog):
         self.lbl_cambios = QLabel()
         self.lbl_cambios.setStyleSheet("font-size:13px;color:#78350f;")
         pie.addWidget(self.lbl_cambios, 1)
-        cancelar = _boton("Cerrar", "#6b7280", "#4b5563")
+        cancelar = _boton_sec("Cerrar")
         cancelar.clicked.connect(self._cerrar)
-        self.b_guardar = _boton("Guardar cambios", "#15803d", "#15803d")
+        self.b_guardar = _boton("Guardar cambios", "#15803d", "#166534")
         self.b_guardar.clicked.connect(self._on_guardar)
         pie.addWidget(cancelar)
         pie.addWidget(self.b_guardar)

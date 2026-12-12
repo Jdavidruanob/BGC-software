@@ -59,6 +59,7 @@ class SelectorAnioContable(QWidget):
             "border:1px solid #2a4a80;border-radius:8px;padding:2px 30px 2px 12px;}"
             "QComboBox:hover{border-color:#dbeafe;}"
             "QComboBox::drop-down{border:none;width:30px;}"
+            "QComboBox::down-arrow{image:none;}"
             "QComboBox QAbstractItemView{background:white;color:#1a365d;font-size:16px;"
             "selection-background-color:#dbeafe;selection-color:#1a365d;}"
         )
@@ -96,6 +97,7 @@ class AvisoAnioPasado(QWidget):
             "#AvisoAnioPasado QLabel{color:#78350f;font-size:15px;background:transparent;}"
             "#AvisoAnioPasado QPushButton{background:#78350f;color:white;font-size:14px;"
             "font-weight:bold;border-radius:6px;padding:6px 14px;}"
+            "#AvisoAnioPasado QPushButton:hover{background:#451a03;}"
         )
         layout = QHBoxLayout(self)
         layout.setContentsMargins(24, 8, 24, 8)
@@ -140,6 +142,7 @@ class AvisoCierrePendiente(QWidget):
             "#AvisoCierrePendiente QLabel{color:#b91c1c;font-size:15px;background:transparent;}"
             "#AvisoCierrePendiente QPushButton{background:#b91c1c;color:white;font-size:14px;"
             "font-weight:bold;border-radius:6px;padding:6px 14px;}"
+            "#AvisoCierrePendiente QPushButton:hover{background:#7f1d1d;}"
         )
         layout = QHBoxLayout(self)
         layout.setContentsMargins(24, 8, 24, 8)
