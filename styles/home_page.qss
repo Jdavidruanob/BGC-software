@@ -199,3 +199,28 @@ QPushButton#btnCambiarBD:hover {
     background-color: %(PRIMARY_HOVER_COLOR)s;
     border: 2px solid %(PRIMARY_HOVER_COLOR)s;
 }
+
+/* ---- Tarjeta "Al día de hoy" ---- */
+QLabel#notifSeccion, QLabel#notifSeccionMora {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #1a365d;
+    padding: 10px 2px 4px 2px;
+    border-bottom: 1px solid #e5e7eb;
+}
+QLabel#notifSeccionMora { color: #b91c1c; }
+QFrame#notifRow, QFrame#notifRowMora { border-radius: 6px; }
+QFrame#notifRow:hover { background: #eff6ff; }
+QFrame#notifRowMora { background: #fef2f2; }
+QFrame#notifRowMora:hover { background: #fee2e2; }
+QLabel#notifFecha { font-size: 12px; font-weight: 600; color: #4b5563; }
+QLabel#notifTag {
+    font-size: 12px; font-weight: 700; color: #1a365d;
+    background: #dbeafe; border-radius: 4px; padding: 1px 6px;
+}
+QFrame#notifRowMora QLabel#notifTag { background: #fee2e2; color: #b91c1c; }
+QLabel#notifNombre { font-size: 13px; color: #1f2937; }
+QLabel#notifMonto { font-size: 13px; font-weight: 700; color: #111827; }
+QLabel#notifMontoMora { font-size: 13px; font-weight: 700; color: #b91c1c; }
+QLabel#notifVacio { font-size: 13px; color: #4b5563; padding: 4px 2px; }

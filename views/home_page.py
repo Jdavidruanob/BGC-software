@@ -5,9 +5,9 @@ from PySide6.QtWidgets import (
     QRadioButton, QDateEdit, QButtonGroup  # <--- IMPORTANTE: Faltaban estos
 )
 from PySide6.QtCore import Qt, QSize, QDate, QUrl # <--- IMPORTANTE: Faltaba QDate
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QIcon
 from config import (
-    load_styles, load_svg_icon, format_miles_colombian_int,
+    load_styles, load_svg_icon, load_svg_icon_tinted, format_miles_colombian_int,
     STYLES_DIR, DYNAMIC_DATA_BASE_DIR, DATA_ROOT_FOLDER,
     get_hoy, get_hoy_str, set_fecha_simulada, reset_fecha_normal # <--- Funciones de tiempo
 )
@@ -22,6 +22,21 @@ from views.widgets.flow_layout import FlowWidget
 from views.widgets.adjust_balance_dialog import EditSaldoDialog
 from views.widgets.edit_admin_dialog import EditAdminDialog 
 from utils.message_boxes import show_error, show_success, show_warning, show_info
+
+
+def _icono_operacion(ruta):
+    """Icono de los botones de operación: gris oscuro normal, blanco cuando la
+    operación está elegida (el fondo pasa a azul)."""
+    tam = QSize(24, 24)
+    icono = QIcon()
+    gris = load_svg_icon_tinted(ruta, "#374151", tam).pixmap(tam)
+    blanco = load_svg_icon_tinted(ruta, "#ffffff", tam).pixmap(tam)
+    azul = load_svg_icon_tinted(ruta, "#1a365d", tam).pixmap(tam)
+    icono.addPixmap(gris, QIcon.Normal, QIcon.Off)
+    icono.addPixmap(azul, QIcon.Active, QIcon.Off)
+    icono.addPixmap(blanco, QIcon.Normal, QIcon.On)
+    icono.addPixmap(blanco, QIcon.Active, QIcon.On)
+    return icono
 
 
 class HomePage(QWidget):
@@ -85,42 +100,42 @@ class HomePage(QWidget):
 
         self.btn_aporte = QPushButton(" Aporte")
         self.btn_aporte.setIconSize(QSize(24, 24))
-        self.btn_aporte.setIcon(load_svg_icon("icons/pig-money.svg"))
+        self.btn_aporte.setIcon(_icono_operacion("icons/pig-money.svg"))
         self.btn_aporte.setCheckable(True)
         self.btn_aporte.setProperty("btnType", "operacion")
         self.btn_aporte.clicked.connect(self.toggle_aporte)
 
         self.btn_pago_credito = QPushButton(" Pago Crédito")
         self.btn_pago_credito.setIconSize(QSize(24, 24))
-        self.btn_pago_credito.setIcon(load_svg_icon("icons/cash.svg"))
+        self.btn_pago_credito.setIcon(_icono_operacion("icons/cash.svg"))
         self.btn_pago_credito.setCheckable(True)
         self.btn_pago_credito.setProperty("btnType", "operacion")
         self.btn_pago_credito.clicked.connect(self.toggle_pago_credito)
 
         self.btn_nuevo_credito = QPushButton(" Nuevo Crédito")
         self.btn_nuevo_credito.setIconSize(QSize(24, 24))
-        self.btn_nuevo_credito.setIcon(load_svg_icon("icons/circle-plus.svg"))
+        self.btn_nuevo_credito.setIcon(_icono_operacion("icons/circle-plus.svg"))
         self.btn_nuevo_credito.setCheckable(True)
         self.btn_nuevo_credito.setProperty("btnType", "operacion")
         self.btn_nuevo_credito.clicked.connect(self.toggle_nuevo_credito)
 
         self.btn_retiro = QPushButton(" Retiro")
         self.btn_retiro.setIconSize(QSize(26, 26))
-        self.btn_retiro.setIcon(load_svg_icon("icons/cash-move.svg"))
+        self.btn_retiro.setIcon(_icono_operacion("icons/cash-move.svg"))
         self.btn_retiro.setCheckable(True)
         self.btn_retiro.setProperty("btnType", "operacion")
         self.btn_retiro.clicked.connect(self.toggle_retiro)
 
         self.btn_devolucion_total = QPushButton(" Devolución Total")
         self.btn_devolucion_total.setIconSize(QSize(26, 26))
-        self.btn_devolucion_total.setIcon(load_svg_icon("icons/cash-move.svg"))
+        self.btn_devolucion_total.setIcon(_icono_operacion("icons/cash-move.svg"))
         self.btn_devolucion_total.setCheckable(True)
         self.btn_devolucion_total.setProperty("btnType", "operacion")
         self.btn_devolucion_total.clicked.connect(self.toggle_devolucion_total)
 
         self.btn_salario = QPushButton(" Pagar Salario")
         self.btn_salario.setIconSize(QSize(24, 24))
-        self.btn_salario.setIcon(load_svg_icon("icons/cash.svg"))
+        self.btn_salario.setIcon(_icono_operacion("icons/cash.svg"))
         self.btn_salario.setCheckable(True)
         self.btn_salario.setProperty("btnType", "operacion")
         self.btn_salario.clicked.connect(self.toggle_salario)
@@ -444,10 +459,9 @@ class HomePage(QWidget):
         v.addWidget(header)
 
         body = QWidget()
-        body.setStyleSheet("background: transparent;")
         bl = QVBoxLayout(body)
-        bl.setContentsMargins(14, 10, 16, 12)   # margen derecho: no tapar el scroll
-        bl.setSpacing(4)
+        bl.setContentsMargins(12, 8, 14, 12)   # margen derecho: no tapar el scroll
+        bl.setSpacing(3)
 
         def corto_socios(socios):
             """Primer socio (dos palabras) + '+N' si hay más, para no envolver."""
@@ -459,28 +473,52 @@ class HomePage(QWidget):
             primero = " ".join(partes[0].split()[:2])
             return primero if len(partes) == 1 else f"{primero} +{len(partes) - 1}"
 
-        def item_row(text, color=None):
-            lbl = QLabel(text)
-            lbl.setWordWrap(False)                 # una sola línea: nunca se empalma
-            lbl.setMinimumHeight(26)               # cada fila con su propio alto
-            lbl.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-            estilo = "padding: 3px 2px;"
-            if color:
-                estilo += f" color: {color};"
-            lbl.setStyleSheet(estilo)
-            return lbl
+        MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
-        def seccion(titulo, items, formatter, vacio, color=None):
-            t = QLabel(titulo)
-            t.setStyleSheet("font-weight: bold; color: #1f2937; margin-top: 8px; padding: 2px;")
+        def fecha_corta(f):
+            """'2026-12-12' -> '12 dic' (el año completo queda en el tooltip)."""
+            try:
+                y, m, d = str(f)[:10].split("-")
+                return f"{int(d)} {MESES[int(m) - 1]}"
+            except Exception:
+                return str(f)
+
+        def fila(fecha, etiqueta, nombre, monto, mora=False):
+            marco = QFrame()
+            marco.setAttribute(Qt.WA_StyledBackground, True)
+            marco.setObjectName("notifRowMora" if mora else "notifRow")
+            marco.setToolTip(f"{fecha} · {etiqueta} · {nombre} · {monto}")
+            h = QHBoxLayout(marco)
+            h.setContentsMargins(8, 5, 8, 5)
+            h.setSpacing(6)
+            lf = QLabel(fecha_corta(fecha))
+            lf.setObjectName("notifFecha")
+            lf.setFixedWidth(44)
+            le = QLabel(etiqueta)
+            le.setObjectName("notifTag")
+            ln = QLabel(nombre)
+            ln.setObjectName("notifNombre")
+            ln.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            lm = QLabel(monto)
+            lm.setObjectName("notifMontoMora" if mora else "notifMonto")
+            lm.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            h.addWidget(lf)
+            h.addWidget(le)
+            h.addWidget(ln, 1)
+            h.addWidget(lm)
+            return marco
+
+        def seccion(titulo, items, armar, vacio, mora=False):
+            t = QLabel(titulo.upper())
+            t.setObjectName("notifSeccionMora" if mora else "notifSeccion")
             bl.addWidget(t)
             if not items:
                 e = QLabel(vacio)
-                e.setStyleSheet("color: #6b7280; padding: 3px 2px;")
+                e.setObjectName("notifVacio")
                 bl.addWidget(e)
                 return
             for it in items:
-                bl.addWidget(item_row(formatter(it), color))
+                bl.addWidget(armar(it))
 
         try:
             proximos = self.db_manager.upcoming_installments(limit=6)
@@ -490,26 +528,26 @@ class HomePage(QWidget):
             print(f"❌ Error cargando notificaciones de inicio: {e}")
             proximos, mora, movimientos = [], [], []
 
+        def dinero(x):
+            return f"${format_miles_colombian_int(x)}"
+
         seccion(
-            "🔔 Próximos pagos", proximos,
-            lambda c: (f"{c['fecha_vencimiento']}  ·  L{c['credito_letra']}  ·  "
-                       f"{corto_socios(c['socios'])}  ·  "
-                       f"${format_miles_colombian_int(c['cuota_mensual'])}"),
+            "Próximos pagos", proximos,
+            lambda c: fila(c["fecha_vencimiento"], f"L{c['credito_letra']}",
+                           corto_socios(c["socios"]), dinero(c["cuota_mensual"])),
             "No hay cuotas por vencer en los próximos 30 días.",
         )
         seccion(
-            "⚠️ En mora", mora,
-            lambda c: (f"{c['fecha_vencimiento']}  ·  L{c['credito_letra']}  ·  "
-                       f"{corto_socios(c['socios'])}  ·  "
-                       f"${format_miles_colombian_int(c['cuota_mensual'])}"),
-            "Sin cuotas en mora. 🎉",
-            color="#b91c1c",
+            "En mora", mora,
+            lambda c: fila(c["fecha_vencimiento"], f"L{c['credito_letra']}",
+                           corto_socios(c["socios"]), dinero(c["cuota_mensual"]), mora=True),
+            "Sin cuotas en mora.",
+            mora=True,
         )
         seccion(
-            "🧾 Movimientos recientes", movimientos,
-            lambda m: (f"{m['fecha']}  ·  {m['tipo']}  ·  "
-                       f"{corto_socios(m['socio'])}  ·  "
-                       f"${format_miles_colombian_int(m['monto'])}"),
+            "Movimientos recientes", movimientos,
+            lambda m: fila(m["fecha"], str(m["tipo"]).replace("_", " ").title()[:10],
+                           corto_socios(m["socio"]), dinero(m["monto"])),
             "Sin movimientos recientes.",
         )
         bl.addStretch()

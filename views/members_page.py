@@ -3,13 +3,13 @@ import os
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
     QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-    QMessageBox, QSizePolicy
+    QMessageBox, QSizePolicy, QStyledItemDelegate, QStyle
 )
-from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QIcon, QAction, QPixmap
+from PySide6.QtCore import Qt, QSize, QRect
+from PySide6.QtGui import QIcon, QAction, QPixmap, QPainter, QColor, QFont, QBrush
 
 from config import (
-    load_styles, load_svg_icon, format_miles_colombian_int,
+    load_styles, load_svg_icon, load_svg_icon_tinted, format_miles_colombian_int,
     STYLES_DIR, ASSETS_DIR,
 )
 from views.widgets.new_member_dialog import NewMemberDialog
@@ -19,6 +19,43 @@ from views.widgets.comboBox_custom import strip_accents
 from utils.message_boxes import show_success, show_error, show_warning
 
 DEFAULT_PHOTO = os.path.join(ASSETS_DIR, "images", "default_user.png")
+
+
+class _FilaHoverDelegate(QStyledItemDelegate):
+    """Pinta de azul claro la fila sobre la que está el mouse."""
+
+    def __init__(self, tabla):
+        super().__init__(tabla)
+        self._tabla = tabla
+
+    def paint(self, painter, option, index):
+        if index.row() == self._tabla.hover_row and not (option.state & QStyle.State_Selected):
+            painter.fillRect(option.rect, QColor("#eff6ff"))
+        super().paint(painter, option, index)
+
+
+class _TablaSocios(QTableWidget):
+    """Tabla que sigue al mouse: resalta la fila y muestra la mano al pasar."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.hover_row = -1
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
+        self.setItemDelegate(_FilaHoverDelegate(self))
+
+    def mouseMoveEvent(self, e):
+        fila = self.rowAt(int(e.position().y()))
+        if fila != self.hover_row:
+            self.hover_row = fila
+            self.viewport().update()
+        self.viewport().setCursor(Qt.PointingHandCursor if fila >= 0 else Qt.ArrowCursor)
+        super().mouseMoveEvent(e)
+
+    def leaveEvent(self, e):
+        self.hover_row = -1
+        self.viewport().update()
+        super().leaveEvent(e)
 
 
 class _NumericItem(QTableWidgetItem):
@@ -79,7 +116,7 @@ class MembersPage(QWidget):
         manual_btn.setObjectName("posSecondaryButton")
         manual_btn.setFixedHeight(45)
         manual_btn.setIconSize(QSize(18, 18))
-        manual_btn.setIcon(load_svg_icon("icons/credit-card.svg"))
+        manual_btn.setIcon(load_svg_icon_tinted("icons/credit-card.svg", "#1a365d", QSize(18, 18)))
         manual_btn.setCursor(Qt.PointingHandCursor)
         manual_btn.clicked.connect(self.open_manual_credit_dialog)
         top_bar.addWidget(manual_btn)
@@ -88,7 +125,7 @@ class MembersPage(QWidget):
         familias_btn.setObjectName("posSecondaryButton")
         familias_btn.setFixedHeight(45)
         familias_btn.setIconSize(QSize(18, 18))
-        familias_btn.setIcon(load_svg_icon("icons/users-group.svg"))
+        familias_btn.setIcon(load_svg_icon_tinted("icons/users-group.svg", "#1a365d", QSize(18, 18)))
         familias_btn.setCursor(Qt.PointingHandCursor)
         familias_btn.clicked.connect(self.open_familias_dialog)
         top_bar.addWidget(familias_btn)
@@ -104,7 +141,7 @@ class MembersPage(QWidget):
         main_layout.addLayout(top_bar)
 
         # --- Tabla POS ---
-        self.table = QTableWidget(0, 7)
+        self.table = _TablaSocios(0, 7)
         self.table.setObjectName("membersTable")
         self.table.setHorizontalHeaderLabels(
             ["", "Socio", "Saldo de aportes", "Saldo crédito", "Intereses (año)",
@@ -117,19 +154,21 @@ class MembersPage(QWidget):
         self.table.setShowGrid(False)
         self.table.setAlternatingRowColors(True)
         self.table.setSortingEnabled(True)
-        self.table.verticalHeader().setDefaultSectionSize(52)
-        self.table.doubleClicked.connect(self._on_row_double_clicked)
+        self.table.verticalHeader().setDefaultSectionSize(56)
+        self.table.setIconSize(QSize(38, 38))
+        self.table.clicked.connect(self._on_row_clicked)
+        self.table.horizontalHeader().setSortIndicator(self.COL_NOMBRE, Qt.AscendingOrder)
 
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(self.COL_FOTO, QHeaderView.Fixed)
         header.setSectionResizeMode(self.COL_NOMBRE, QHeaderView.Stretch)
-        header.setSectionResizeMode(self.COL_SALDO, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(self.COL_SALDO_CREDITO, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(self.COL_INTERESES, QHeaderView.ResizeToContents)
-        header.setSectionResizeMode(self.COL_CREDITOS, QHeaderView.ResizeToContents)
+        for col, ancho in ((self.COL_SALDO, 160), (self.COL_SALDO_CREDITO, 160),
+                           (self.COL_INTERESES, 150), (self.COL_CREDITOS, 90)):
+            header.setSectionResizeMode(col, QHeaderView.Fixed)
+            self.table.setColumnWidth(col, ancho)
         header.setSectionResizeMode(self.COL_ACCIONES, QHeaderView.Fixed)
-        self.table.setColumnWidth(self.COL_FOTO, 56)
-        self.table.setColumnWidth(self.COL_ACCIONES, 150)
+        self.table.setColumnWidth(self.COL_FOTO, 64)
+        self.table.setColumnWidth(self.COL_ACCIONES, 130)
 
         main_layout.addWidget(self.table)
         self.setLayout(main_layout)
@@ -174,7 +213,7 @@ class MembersPage(QWidget):
             # Foto (miniatura). NOTA: hoy se lee de photo_path; cuando la API
             # agregue la columna socios.foto (BYTEA) se leerá de ahí.
             foto_item = QTableWidgetItem()
-            foto_item.setIcon(QIcon(self._thumbnail(m.get("photo_path"))))
+            foto_item.setIcon(QIcon(self._thumbnail(m.get("photo_path"), nombre=nombre)))
             foto_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             foto_item.setData(Qt.UserRole, member_id)
             self.table.setItem(row, self.COL_FOTO, foto_item)
@@ -182,6 +221,10 @@ class MembersPage(QWidget):
             nombre_item = QTableWidgetItem(nombre)
             nombre_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             nombre_item.setData(Qt.UserRole, member_id)
+            fuente = nombre_item.font()
+            fuente.setWeight(QFont.DemiBold)
+            nombre_item.setFont(fuente)
+            nombre_item.setToolTip("Clic para ver el perfil y los créditos")
             self.table.setItem(row, self.COL_NOMBRE, nombre_item)
 
             saldo_item = _NumericItem(f"${format_miles_colombian_int(saldo)}", saldo)
@@ -192,6 +235,9 @@ class MembersPage(QWidget):
             deuda_item = _NumericItem(
                 f"${format_miles_colombian_int(saldo_credito)}", saldo_credito)
             deuda_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            deuda_item.setForeground(QColor("#b45309" if saldo_credito > 0 else "#6b7280"))
+            if saldo_credito > 0:
+                f = deuda_item.font(); f.setWeight(QFont.DemiBold); deuda_item.setFont(f)
             deuda_item.setToolTip(
                 "Lo que le falta por pagar en todos sus créditos.\n"
                 "La suma de esta columna es la «Cartera por cobrar» del tablero."
@@ -203,6 +249,7 @@ class MembersPage(QWidget):
             int_item = _NumericItem(
                 f"${format_miles_colombian_int(intereses)}", intereses)
             int_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            int_item.setForeground(QColor("#111827" if intereses > 0 else "#6b7280"))
             int_item.setToolTip(
                 "Intereses que el socio ya ha pagado en sus créditos este año.\n"
                 "La suma de esta columna son los «Intereses recaudados» del tablero."
@@ -211,18 +258,36 @@ class MembersPage(QWidget):
 
             cred_item = _NumericItem(str(creditos), creditos)
             cred_item.setTextAlignment(Qt.AlignCenter)
+            cred_item.setForeground(QColor("#111827" if creditos > 0 else "#6b7280"))
             self.table.setItem(row, self.COL_CREDITOS, cred_item)
 
             self.table.setCellWidget(row, self.COL_ACCIONES,
                                      self._build_actions(member_id, nombre))
         self.table.setSortingEnabled(True)
 
-    def _thumbnail(self, photo_path, size=40):
-        path = photo_path if (photo_path and os.path.exists(photo_path)) else DEFAULT_PHOTO
-        pm = QPixmap(path)
-        if pm.isNull():
-            pm = QPixmap(DEFAULT_PHOTO)
-        return pm.scaled(size, size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    def _thumbnail(self, photo_path, size=40, nombre=""):
+        """Foto del socio; si no tiene, un círculo con sus iniciales."""
+        if photo_path and os.path.exists(photo_path):
+            pm = QPixmap(photo_path)
+            if not pm.isNull():
+                return pm.scaled(size, size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+        pm = QPixmap(size, size)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QBrush(QColor("#dbeafe")))
+        p.drawEllipse(0, 0, size, size)
+        partes = [x for x in nombre.split() if x]
+        iniciales = (partes[0][0] + (partes[1][0] if len(partes) > 1 else "")).upper() if partes else "?"
+        f = QFont()
+        f.setBold(True)
+        f.setPixelSize(int(size * 0.38))
+        p.setFont(f)
+        p.setPen(QColor("#1a365d"))
+        p.drawText(QRect(0, 0, size, size), Qt.AlignCenter, iniciales)
+        p.end()
+        return pm
 
     def _build_actions(self, member_id, nombre):
         w = QWidget()
@@ -241,13 +306,15 @@ class MembersPage(QWidget):
             b.clicked.connect(slot)
             return b
 
-        lay.addWidget(_btn("icons/library.svg", "Ver socio y créditos", "posVerButton",
-                           lambda: self.open_member_detail(member_id)))
         lay.addWidget(_btn("icons/edit.svg", "Editar socio", "posEditButton",
                            lambda: self.on_edit_member(member_id)))
         lay.addWidget(_btn("icons/trash.svg", "Eliminar socio", "posDeleteButton",
                            lambda: self.on_delete_member(member_id, nombre)))
         lay.addStretch()
+        flecha = QLabel("›")
+        flecha.setObjectName("posChevron")
+        flecha.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        lay.addWidget(flecha)
         return w
 
     # ------------------------------------------------------------------ acciones
@@ -344,7 +411,7 @@ class MembersPage(QWidget):
             self.main_window.add_view(view_name, detail_view)
         self.main_window.show_view(view_name)
 
-    def _on_row_double_clicked(self, index):
+    def _on_row_clicked(self, index):
         item = self.table.item(index.row(), self.COL_NOMBRE)
         if item is not None:
             member_id = item.data(Qt.UserRole)

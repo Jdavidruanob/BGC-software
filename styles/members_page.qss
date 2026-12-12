@@ -85,11 +85,11 @@ QTableWidget#membersTable::item {
 }
 
 QTableWidget#membersTable::item:hover {
-    background: #f3f4f6;
+    background: transparent;
 }
 
 QTableWidget#membersTable::item:selected {
-    background: #f3f4f6;
+    background: #dbeafe;
     color: #1a365d;
 }
 
@@ -130,22 +130,24 @@ QTableWidget#membersTable QScrollBar::sub-line:vertical {
 }
 
 /* ============================================================
-   Botones de acción por fila (ver / editar / eliminar)
+   Acciones por fila (editar / eliminar): discretas hasta pasar el mouse
    ============================================================ */
-#posVerButton, #posEditButton, #posDeleteButton {
-    background: #f3f4f6;
-    border: 1px solid #e5e7eb;
+#posEditButton, #posDeleteButton {
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: 8px;
 }
-#posVerButton:hover {
-    background: #e5e7eb;
-    border-color: %(PRIMARY_COLOR)s;
-}
 #posEditButton:hover {
-    background: #e5e7eb;
-    border-color: %(PRIMARY_COLOR)s;
+    background: #dbeafe;
+    border-color: #2563eb;
 }
 #posDeleteButton:hover {
     background: #fee2e2;
     border-color: #b91c1c;
+}
+QLabel#posChevron {
+    color: #8b95a1;
+    font-size: 26px;
+    font-weight: 300;
+    padding-bottom: 3px;
 }
