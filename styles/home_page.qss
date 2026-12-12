@@ -10,7 +10,6 @@ QFrame#HomeCardHeader {
     background-color: %(PRIMARY_COLOR)s;
     border-top-left-radius: 14px;
     border-top-right-radius: 14px;
-    border-bottom: 3px solid #15803d;
 }
 
 QLabel#homeTitle {
@@ -86,7 +85,6 @@ QFrame#DynamicForm {
     background-color: #1a365d;
     border-top-left-radius: 12px;
     border-top-right-radius: 12px;
-    border-bottom: 2px solid #15803d;
 }
 
 #summaryTitle {
@@ -230,5 +228,5 @@ QLabel#notifVacio { font-size: 13px; color: #4b5563; padding: 4px 2px; }
 #summaryValueMain {
     font-size: 19px;
     font-weight: 800;
-    color: #15803d;
+    color: #1a365d;
 }

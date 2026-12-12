@@ -260,7 +260,7 @@ class DataPage(QWidget):
         # --- Arriba: indicadores clave ---
         row1 = QGridLayout()
         row1.setSpacing(14)
-        row1.addWidget(self._kpi("Saldo en caja", money(m["saldo_caja"]), VERDE), 0, 0)
+        row1.addWidget(self._kpi("Saldo en caja", money(m["saldo_caja"]), PRIMARY_COLOR), 0, 0)
         row1.addWidget(self._kpi("Aportes de socios", money(m["aportes_socios"]), PRIMARY_COLOR), 0, 1)
         row1.addWidget(self._kpi("Cartera por cobrar", money(m["cartera"]), PRIMARY_COLOR), 0, 2)
         row1.addWidget(self._kpi(

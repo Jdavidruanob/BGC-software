@@ -19,7 +19,7 @@ QWidget#membersPageRoot {
 
 /* --- Botón principal "Nuevo Socio" --- */
 #newMemberButton {
-    background-color: #15803d;
+    background-color: %(PRIMARY_COLOR)s;
     color: white;
     border: none;
     padding: 8px 20px;
@@ -29,7 +29,7 @@ QWidget#membersPageRoot {
     min-height: 40px;
 }
 #newMemberButton:hover {
-    background-color: #166534;
+    background-color: %(PRIMARY_HOVER_COLOR)s;
 }
 
 /* --- Botón secundario "Crédito manual" (contorno) --- */

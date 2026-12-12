@@ -115,8 +115,8 @@ class AssistantPage(QWidget):
         # Refrescar: recarga la lista y baja al computador los recibos que el
         # bot haya generado y que aún no estén en la carpeta.
         self.refresh_btn = QPushButton("  Refrescar")
-        self.refresh_btn.setIcon(load_svg_icon_tinted("icons/refresh.svg", "#ffffff", QSize(24, 24)))
-        self.refresh_btn.setObjectName("clearFiltersButton")
+        self.refresh_btn.setIcon(load_svg_icon_tinted("icons/refresh.svg", "#1a365d", QSize(24, 24)))
+        self.refresh_btn.setObjectName("applyFiltersButton")
         self.refresh_btn.clicked.connect(self.on_refrescar)
         socio_buttons_layout.addWidget(self.refresh_btn)
 

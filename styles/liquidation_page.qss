@@ -116,7 +116,7 @@ QHeaderView::section {
 #liqEditButton:hover { background: #2a4a80; border-color: #ffffff; }
 #liqGenButton {
     font-size: 15px; font-weight: 700; color: #ffffff;
-    background: #15803d; border: 2px solid #15803d;
+    background: transparent; border: 2px solid #94a3b8;
     border-radius: 8px; padding: 7px 16px; margin-left: 8px;
 }
-#liqGenButton:hover { background: #166534; border-color: #166534; }
+#liqGenButton:hover { background: #2a4a80; border-color: #ffffff; }

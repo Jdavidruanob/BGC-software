@@ -69,68 +69,72 @@ QLabel#opSaldo {
 QLabel#opMonto[montoTipo="positivo"] { color: #15803d; }
 QLabel#opMonto[montoTipo="negativo"] { color: #b91c1c; }
 
-/* Área de filtros: panel azul de marca con campos blancos y acción en verde */
+/* Área de filtros */
 #filtersFrame {
     background-color: %(PRIMARY_COLOR)s;
-    border: none;
-    border-bottom: 4px solid #15803d;
     border-radius: 12px;
-    margin-bottom: 14px;
+    margin-bottom: 18px;
 }
-#filtersFrame QLabel {
-    color: #e5e7eb;
-    font-size: 14px;
-    font-weight: 600;
-    background: transparent;
+#filtersFrame QLabel,
+#filtersFrame QComboBox,
+#filtersFrame QLineEdit {
+    color: white;
+    font-size: 15px;
 }
 #filtersFrame QLineEdit,
-#filtersFrame QComboBox,
-#filtersFrame QDateEdit {
-    background: #ffffff;
-    border: 2px solid #ffffff;
-    border-radius: 8px;
+#filtersFrame QComboBox {
+    background: rgba(255,255,255,0.10);
+    border: 1.5px solid #fff;
+    border-radius: 7px;
     padding: 7px 12px;
-    color: #111827;
+    color: #fff;
     font-size: 15px;
-    selection-background-color: #2563eb;
-    selection-color: #ffffff;
 }
 #filtersFrame QLineEdit:focus,
-#filtersFrame QComboBox:focus,
-#filtersFrame QDateEdit:focus {
-    border: 2px solid #86efac;
+#filtersFrame QComboBox:focus {
+    border: 1.5px solid #60a5fa;
+    background: rgba(255,255,255,0.18);
+}
+#filtersFrame QDateEdit {
+    background: rgba(255,255,255,0.10);
+    border: 1.5px solid #fff;
+    border-radius: 7px;
+    padding: 7px 12px;
+    color: #fff;
+    font-size: 15px;
+    selection-background-color: #2563eb;
+    selection-color: #fff;
+}
+#filtersFrame QLabel {
+    color: #fff;
+    font-size: 15px;
+    font-weight: 500;
+    background: transparent;
 }
 #filtersTitle {
     font-size: 18px;
     font-weight: bold;
-    color: #ffffff;
+    color: #fff;
     margin-bottom: 10px;
 }
-QPushButton#applyFiltersButton {
-    background: #15803d;
-    color: #ffffff;
-    border-radius: 8px;
-    font-weight: bold;
-    font-size: 15px;
-    padding: 9px 22px;
-    border: 2px solid #15803d;
-    margin-left: 8px;
-}
-QPushButton#applyFiltersButton:hover {
-    background: #166534;
-    border-color: #166534;
-}
+QPushButton#applyFiltersButton,
 QPushButton#clearFiltersButton {
-    background: transparent;
-    color: #ffffff;
-    border-radius: 8px;
+    background: #fff;
+    color: %(PRIMARY_COLOR)s;
+    border-radius: 7px;
     font-weight: bold;
     font-size: 15px;
     padding: 8px 18px;
-    border: 2px solid #94a3b8;
+    border: none;
     margin-left: 8px;
 }
+QPushButton#applyFiltersButton:hover,
 QPushButton#clearFiltersButton:hover {
-    background: #2a4a80;
-    border-color: #ffffff;
+    background: #e0e7ef;
+    color: #1e293b;
+}
+
+/* Texto de ayuda legible sobre el panel azul */
+#filtersFrame QLineEdit {
+    placeholder-text-color: #cbd5e1;
 }
