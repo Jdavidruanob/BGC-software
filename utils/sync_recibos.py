@@ -88,6 +88,52 @@ def _preparar_numeracion(output_dir, base):
         f.write(str(base))
 
 
+def _nombre_archivo(numero, fecha):
+    """`Recibo_<n>_<YYYYMMDD>.xlsx` (sin fecha solo si no se pudo saber)."""
+    return f"Recibo_{numero}_{fecha}.xlsx" if fecha else f"Recibo_{numero}.xlsx"
+
+
+def _fechas_de_recibos(cur, ids):
+    """{recibo_id: 'YYYYMMDD'}: la fecha que ve el operador (la del auxiliar; si no
+    tiene movimientos, la de creación). Vacío si no se pudo leer: es un adorno."""
+    if not ids:
+        return {}
+    try:
+        cur.execute(
+            "SELECT r.id, COALESCE((SELECT MIN(a.fecha) FROM auxiliar a WHERE a.recibo = r.id), "
+            "to_char(r.fecha, 'YYYY-MM-DD')) AS fecha FROM recibos r WHERE r.id = ANY(%s)",
+            (sorted(ids),),
+        )
+        return {row["id"]: str(row["fecha"])[:10].replace("-", "") for row in cur.fetchall() if row["fecha"]}
+    except Exception as e:
+        print(f"⚠️ No se pudieron leer las fechas de los recibos: {e}")
+        return {}
+
+
+def _poner_fecha_en_el_nombre(en_disco, fechas):
+    """Renombra `Recibo_<n>.xlsx` a `Recibo_<n>_<fecha>.xlsx` cuando el recibo está en la base."""
+    for rid, rutas in en_disco.items():
+        fecha = fechas.get(rid)
+        if not fecha:
+            continue
+        for i, ruta in enumerate(rutas):
+            carpeta, nombre = os.path.split(ruta)
+            m = re.match(r"^Recibo_(\d+)\.xlsx$", nombre, re.IGNORECASE)
+            if not m:
+                continue
+            nuevo = os.path.join(carpeta, _nombre_archivo(m.group(1), fecha))
+            try:
+                if os.path.exists(nuevo):
+                    # La app ya lo creó con fecha: el bajado sin fecha sobra.
+                    os.remove(ruta)
+                    rutas[i] = nuevo
+                else:
+                    os.replace(ruta, nuevo)
+                    rutas[i] = nuevo
+            except Exception as e:
+                print(f"⚠️ No se pudo renombrar {nombre}: {e}")
+
+
 def sincronizar_recibos(conn, output_dir):
     """Deja `output_dir` igual a la tabla `recibos_archivos`.
 
@@ -109,6 +155,7 @@ def sincronizar_recibos(conn, output_dir):
         cur.execute("SELECT recibo_id FROM recibos_archivos WHERE recibo_id > %s "
                     "ORDER BY recibo_id", (base,))
         ids_remotos = {row["recibo_id"] for row in cur.fetchall()}
+        fechas = _fechas_de_recibos(cur, ids_remotos)
 
         # 2) Lo que hay en disco, solo archivos con nombre de recibo. Un mismo
         #    recibo puede tener más de un archivo (distintas formas del nombre),
@@ -119,6 +166,10 @@ def sincronizar_recibos(conn, output_dir):
             if numero is not None:
                 rid = config.id_de_numero(numero) if base else numero
                 en_disco.setdefault(rid, []).append(os.path.join(output_dir, nombre))
+
+        # Los archivos bajados antes sin fecha en el nombre se renombran a la forma
+        # que usa la app al crear un recibo: Recibo_<n>_<YYYYMMDD>.xlsx.
+        _poner_fecha_en_el_nombre(en_disco, fechas)
 
         # 3) Descargar los que faltan.
         faltantes = sorted(ids_remotos - set(en_disco))
@@ -137,7 +188,7 @@ def sincronizar_recibos(conn, output_dir):
                     contenido = bytes(row["xlsx_bytes"])
                     if numero != rid:
                         contenido = _renumerar(contenido, rid, numero)
-                    destino = os.path.join(output_dir, f"Recibo_{numero}.xlsx")
+                    destino = os.path.join(output_dir, _nombre_archivo(numero, fechas.get(rid)))
                     with open(destino, "wb") as f:
                         f.write(contenido)
                     descargados += 1

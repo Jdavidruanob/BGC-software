@@ -268,8 +268,12 @@ class AssistantPage(QWidget):
         """
         Limpia todos los filtros y recarga la tabla.
         """
-        self.date_start_edit.setDate(QDate(QDate.currentDate().year() - 1, 11, 30)) 
-        self.date_end_edit.setDate(QDate(QDate.currentDate().year(), 11, 30))
+        # Año contable que se está viendo (no el año del calendario: el año
+        # fiscal va del 1 de diciembre al 30 de noviembre, así que en diciembre
+        # ya es el siguiente).
+        inicio, fin = fiscal_year_bounds(get_anio_vista())
+        self.date_start_edit.setDate(QDate.fromString(inicio, "yyyy-MM-dd"))
+        self.date_end_edit.setDate(QDate.fromString(fin, "yyyy-MM-dd"))
         self.type_combo.setCurrentIndex(0) 
         self.socio_search_input.clear()
         self.numero_search_input.clear() 
