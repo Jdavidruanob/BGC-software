@@ -2,22 +2,49 @@ import os
 
 from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout, QHBoxLayout, QGridLayout, QFrame,
-    QScrollArea, QSizePolicy, QToolTip, QPushButton
+    QScrollArea, QPushButton
 )
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPainter, QColor, QFont
+from PySide6.QtCore import Qt, QSize
 
-from config import load_styles, format_miles_colombian_int, STYLES_DIR, PRIMARY_COLOR, get_anio_vista, viendo_anio_pasado
+from config import (
+    load_styles, format_miles_colombian_int, STYLES_DIR, PRIMARY_COLOR, get_anio_vista,
+    viendo_anio_pasado, load_svg_icon_tinted, get_hoy,
+)
 from views.widgets.utilidades_dialog import UtilidadesDialog
-from utils.message_boxes import show_error
+from views.widgets.charts import (
+    BarChart, AreaChart, DonutChart, HBarList, GaugeRing, Sparkline, money_compact,
+    AZUL_800, AZUL_600, AZUL_400, AZUL_200, AZUL_100, AZUL_50,
+    VERDE_700, VERDE_100, ROJO_700, AMBAR_700, AMBAR_400, AMBAR_100,
+    G300, G500, G600,
+)
 
-VERDE = "#15803d"
-ROJO = "#b91c1c"
-AMBAR = "#b45309"
+VERDE = VERDE_700
+ROJO = ROJO_700
+AMBAR = AMBAR_700
 
 MESES = {
     "01": "Ene", "02": "Feb", "03": "Mar", "04": "Abr", "05": "May", "06": "Jun",
     "07": "Jul", "08": "Ago", "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dic",
+}
+MESES_LARGOS = {
+    1: "enero", 2: "febrero", 3: "marzo", 4: "abril", 5: "mayo", 6: "junio",
+    7: "julio", 8: "agosto", 9: "septiembre", 10: "octubre", 11: "noviembre", 12: "diciembre",
+}
+
+# Colores de las clases de movimiento en las donas de entradas y salidas.
+COLORES_ENTRADAS = {
+    "Cuotas de crédito": AZUL_800,
+    "Abonos a capital": AZUL_600,
+    "Aportes": VERDE_700,
+    "Intereses de abonos": AZUL_400,
+    "Otros ingresos": G300,
+}
+COLORES_SALIDAS = {
+    "Créditos entregados": AZUL_800,
+    "Retiros de aportes": AMBAR_700,
+    "Salario": AZUL_400,
+    "Utilidades pagadas": VERDE_700,
+    "Ajustes y otros": G300,
 }
 
 
@@ -29,129 +56,12 @@ def _mes_label(yyyymm):
         return yyyymm
 
 
-class _BarChart(QWidget):
-    """Gráfico de barras simple (recaudo por mes), dibujado con QPainter."""
-
-    def __init__(self, data, color=PRIMARY_COLOR, parent=None):
-        super().__init__(parent)
-        self._data = data  # lista de (label, value)
-        self._color = color
-        self.setMinimumHeight(200)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
-        if not self._data:
-            p.setPen(QColor("#6b7280"))
-            p.drawText(self.rect(), Qt.AlignCenter, "Sin datos de recaudo aún")
-            return
-
-        max_v = max((v for _, v in self._data), default=1) or 1
-        pad_x, top, base_y = 16, 24, h - 34
-        n = len(self._data)
-        slot = (w - 2 * pad_x) / n
-        bar_w = min(slot * 0.55, 90)
-
-        p.setFont(QFont("", 8))
-        for i, (label, val) in enumerate(self._data):
-            cx = pad_x + i * slot + slot / 2
-            bh = (base_y - top) * (val / max_v)
-            x = cx - bar_w / 2
-            p.fillRect(int(x), int(base_y - bh), int(bar_w), int(bh), QColor(self._color))
-            p.setPen(QColor("#1f2937"))
-            p.drawText(int(cx - slot / 2), int(base_y + 6), int(slot), 16,
-                       Qt.AlignCenter, label)
-            p.setPen(QColor("#374151"))
-            p.drawText(int(cx - slot / 2), int(base_y - bh - 18), int(slot), 16,
-                       Qt.AlignCenter, f"${format_miles_colombian_int(val)}")
-        p.setPen(QColor("#6b7280"))
-        p.drawLine(pad_x, base_y, w - pad_x, base_y)
-
-
-class _GroupedBarChart(QWidget):
-    """Barras agrupadas para comparar dos series por mes (ej. Aportes vs Intereses)."""
-
-    def __init__(self, labels, series, parent=None):
-        # labels: lista de etiquetas de mes.
-        # series: lista de dicts {"name": str, "color": str, "values": [int,...]}.
-        super().__init__(parent)
-        self._labels = labels
-        self._series = series
-        self._bar_rects = []  # [(QRect, serie_name, mes_label, valor), ...] para el tooltip al pasar el mouse.
-        self.setMinimumHeight(240)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setMouseTracking(True)
-
-    def paintEvent(self, event):
-        from PySide6.QtCore import QRect
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
-        self._bar_rects = []
-        if not self._labels:
-            p.setPen(QColor("#6b7280"))
-            p.drawText(self.rect(), Qt.AlignCenter, "Sin datos aún")
-            return
-
-        all_vals = [v for s in self._series for v in s["values"]]
-        max_v = max(all_vals, default=1) or 1
-        pad_x, top, base_y = 24, 40, h - 34
-        n = len(self._labels)
-        slot = (w - 2 * pad_x) / n
-        ns = max(len(self._series), 1)
-        group_w = min(slot * 0.7, 90)
-        bar_w = group_w / ns
-
-        # Leyenda (arriba).
-        p.setFont(QFont("", 9))
-        lx = pad_x
-        for s in self._series:
-            p.fillRect(lx, 12, 12, 12, QColor(s["color"]))
-            p.setPen(QColor("#374151"))
-            p.drawText(lx + 16, 22, s["name"])
-            lx += 16 + p.fontMetrics().horizontalAdvance(s["name"]) + 24
-
-        p.setFont(QFont("", 8))
-        for i, label in enumerate(self._labels):
-            cx = pad_x + i * slot + slot / 2
-            for j, s in enumerate(self._series):
-                val = s["values"][i]
-                bh = (base_y - top) * (val / max_v)
-                x = cx - group_w / 2 + j * bar_w
-                rect = QRect(int(x), int(base_y - bh), int(max(bar_w - 2, 1)), int(bh))
-                p.fillRect(rect, QColor(s["color"]))
-                # Zona sensible al mouse: desde el techo del gráfico hasta la
-                # base, no solo el alto de la barra, para poder leer el valor
-                # aunque sea pequeño frente a las demás series.
-                hit_rect = QRect(int(x), int(top), int(max(bar_w - 2, 1)), int(base_y - top))
-                self._bar_rects.append((hit_rect, s["name"], label, val))
-            p.setPen(QColor("#1f2937"))
-            p.drawText(int(cx - slot / 2), int(base_y + 6), int(slot), 16,
-                       Qt.AlignCenter, label)
-        p.setPen(QColor("#6b7280"))
-        p.drawLine(pad_x, base_y, w - pad_x, base_y)
-
-    def mouseMoveEvent(self, event):
-        pos = event.position().toPoint()
-        for rect, name, label, val in self._bar_rects:
-            if rect.contains(pos):
-                QToolTip.showText(
-                    event.globalPosition().toPoint(),
-                    f"{name} · {label}: ${format_miles_colombian_int(val)}",
-                    self,
-                )
-                return
-        QToolTip.hideText()
-
-    def leaveEvent(self, event):
-        QToolTip.hideText()
-        super().leaveEvent(event)
+def money(x):
+    return f"${format_miles_colombian_int(x)}"
 
 
 class DataPage(QWidget):
-    """Tablero de datos: indicadores clave, salud de cartera y tendencia."""
+    """Tablero de datos: indicadores clave, caja, cartera y rankings."""
 
     def __init__(self, db_manager=None):
         super().__init__()
@@ -171,63 +81,178 @@ class DataPage(QWidget):
         self._build()
 
     # ------------------------------------------------------------------ UI
-    def _kpi(self, titulo, valor, color=PRIMARY_COLOR, subtitulo=None):
+    @staticmethod
+    def _frame(nombre, estilo):
         card = QFrame()
-        card.setObjectName("kpiCard")
+        card.setObjectName(nombre)
         card.setAttribute(Qt.WA_StyledBackground, True)
-        card.setStyleSheet(
-            "#kpiCard{background:#ffffff;border:1px solid #d1d5db;border-radius:12px;}"
-        )
+        card.setStyleSheet(estilo)
+        return card
+
+    @staticmethod
+    def _icon_chip(icono, color, fondo, size=40):
+        chip = QLabel()
+        chip.setFixedSize(size, size)
+        chip.setAlignment(Qt.AlignCenter)
+        chip.setStyleSheet(f"background:{fondo};border-radius:{size // 3}px;")
+        chip.setPixmap(load_svg_icon_tinted(f"icons/{icono}", color, QSize(22, 22)).pixmap(22, 22))
+        return chip
+
+    def _hero(self, titulo, valor, subtitulo=None, icono=None, color=AZUL_800,
+              fondo_icono=AZUL_50, extra=None):
+        """Tarjeta grande de indicador: ícono, título, valor y detalle."""
+        card = self._frame(
+            "heroCard",
+            "#heroCard{background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;}"
+            "#heroCard:hover{border:1px solid #93c5fd;}")
         if str(valor).strip() in ("$0", "0"):
-            color = "#6b7280"   # cero: gris, no verde ni rojo
+            color = G500   # cero: gris, no verde ni rojo
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(18, 16, 18, 14)
+        lay.setSpacing(4)
+        top = QHBoxLayout()
+        top.setSpacing(10)
+        if icono:
+            top.addWidget(self._icon_chip(icono, color if color != G500 else G600, fondo_icono))
+        t = QLabel(titulo)
+        t.setWordWrap(True)
+        t.setStyleSheet("color:#4b5563;font-size:14px;font-weight:600;")
+        top.addWidget(t, 1)
+        lay.addLayout(top)
+        v = QLabel(valor)
+        v.setStyleSheet(f"color:{color};font-size:28px;font-weight:bold;margin-top:6px;")
+        lay.addWidget(v)
+        if subtitulo:
+            s = QLabel(subtitulo)
+            s.setWordWrap(True)
+            s.setTextFormat(Qt.RichText)
+            s.setStyleSheet("color:#4b5563;font-size:12px;")
+            lay.addWidget(s)
+        if extra is not None:
+            lay.addWidget(extra)
+        lay.addStretch()
+        return card
+
+    def _kpi(self, titulo, valor, color=PRIMARY_COLOR, subtitulo=None, acento=None):
+        """Tarjeta compacta de indicador con filo de color a la izquierda."""
+        acento = acento or color
+        if str(valor).strip() in ("$0", "0"):
+            color = G500
+            acento = G300
+        card = self._frame(
+            "kpiCard",
+            f"#kpiCard{{background:#ffffff;border:1px solid #e5e7eb;"
+            f"border-left:4px solid {acento};border-radius:12px;}}"
+            f"#kpiCard:hover{{background:#f9fafb;}}")
         lay = QVBoxLayout(card)
         lay.setContentsMargins(16, 12, 16, 12)
         lay.setSpacing(2)
         t = QLabel(titulo)
-        t.setStyleSheet("color:#4b5563;font-size:14px;font-weight:600;")
+        t.setWordWrap(True)
+        t.setStyleSheet("color:#4b5563;font-size:13px;font-weight:600;border:none;")
         v = QLabel(valor)
-        v.setStyleSheet(f"color:{color};font-size:26px;font-weight:bold;")
+        v.setStyleSheet(f"color:{color};font-size:22px;font-weight:bold;border:none;")
         lay.addWidget(t)
         lay.addWidget(v)
         if subtitulo:
             s = QLabel(subtitulo)
-            s.setStyleSheet("color:#4b5563;font-size:12px;")
+            s.setWordWrap(True)
+            s.setTextFormat(Qt.RichText)
+            s.setStyleSheet("color:#6b7280;font-size:12px;border:none;")
             lay.addWidget(s)
         return card
 
-    def _seccion_titulo(self, texto):
+    def _seccion_titulo(self, texto, detalle=None):
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(0, 14, 0, 0)
+        lay.setSpacing(2)
+        fila = QHBoxLayout()
+        fila.setSpacing(10)
+        barra = QFrame()
+        barra.setFixedSize(5, 22)
+        barra.setStyleSheet(f"background:{AZUL_800};border-radius:2px;")
+        fila.addWidget(barra)
         lbl = QLabel(texto)
-        lbl.setStyleSheet("font-size:18px;font-weight:bold;color:#1a365d;margin-top:10px;")
-        return lbl
+        lbl.setStyleSheet("font-size:19px;font-weight:bold;color:#1a365d;")
+        fila.addWidget(lbl)
+        fila.addStretch()
+        lay.addLayout(fila)
+        if detalle:
+            d = QLabel(detalle)
+            d.setWordWrap(True)
+            d.setStyleSheet("color:#6b7280;font-size:13px;margin-left:15px;")
+            lay.addWidget(d)
+        return box
 
-    def _chart_card(self, titulo, widget, color=PRIMARY_COLOR):
-        """Tarjeta blanca con acento lateral que envuelve un gráfico."""
-        card = QFrame()
-        card.setObjectName("chartCard")
-        card.setAttribute(Qt.WA_StyledBackground, True)
-        card.setStyleSheet(
-            "#chartCard{background:#ffffff;border:1px solid #d1d5db;border-radius:12px;}"
-        )
+    def _chart_card(self, titulo, widget, subtitulo=None, pie=None):
+        """Tarjeta blanca que envuelve un gráfico."""
+        card = self._frame(
+            "chartCard",
+            "#chartCard{background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;}")
         lay = QVBoxLayout(card)
-        lay.setContentsMargins(16, 12, 16, 12)
-        lay.setSpacing(8)
+        lay.setContentsMargins(18, 14, 18, 14)
+        lay.setSpacing(4)
         t = QLabel(titulo)
         t.setStyleSheet("font-size:16px;font-weight:bold;color:#1f2937;")
         lay.addWidget(t)
+        if subtitulo:
+            s = QLabel(subtitulo)
+            s.setWordWrap(True)
+            s.setTextFormat(Qt.RichText)
+            s.setStyleSheet("font-size:12px;color:#6b7280;")
+            lay.addWidget(s)
+        lay.addSpacing(6)
         lay.addWidget(widget)
+        if pie is not None:
+            lay.addWidget(pie)
+        lay.addStretch()
         return card
+
+    @staticmethod
+    def _pildora(texto, color, fondo):
+        lbl = QLabel(texto)
+        lbl.setTextFormat(Qt.RichText)
+        lbl.setStyleSheet(
+            f"background:{fondo};color:{color};border-radius:10px;padding:6px 12px;"
+            f"font-size:13px;font-weight:600;")
+        return lbl
+
+    @staticmethod
+    def _grid(stretches):
+        g = QGridLayout()
+        g.setHorizontalSpacing(16)
+        g.setVerticalSpacing(16)
+        for i, s in enumerate(stretches):
+            g.setColumnStretch(i, s)
+        return g
 
     def _build(self):
         content = QWidget()
+        content.setObjectName("dataContent")
+        content.setStyleSheet("#dataContent{background:#f3f4f6;}")
         root = QVBoxLayout(content)
-        root.setContentsMargins(32, 24, 32, 24)
+        root.setContentsMargins(32, 24, 32, 32)
         root.setSpacing(16)
         root.setAlignment(Qt.AlignTop)
 
+        anio = get_anio_vista()
+        hoy = get_hoy()
+
         header = QHBoxLayout()
+        tbox = QVBoxLayout()
+        tbox.setSpacing(2)
         titulo = QLabel("Tablero de datos")
-        titulo.setStyleSheet("font-size:24px;font-weight:bold;color:#111827;")
-        header.addWidget(titulo)
+        titulo.setStyleSheet("font-size:26px;font-weight:bold;color:#111827;")
+        tbox.addWidget(titulo)
+        detalle = f"Año contable {anio} · cifras al {hoy.day} de {MESES_LARGOS[hoy.month]} de {hoy.year}"
+        if viendo_anio_pasado():
+            detalle = (f"Consultando el año contable {anio} · caja, cartera y socios "
+                       f"muestran cómo están hoy")
+        sub = QLabel(detalle)
+        sub.setStyleSheet("font-size:14px;color:#4b5563;")
+        tbox.addWidget(sub)
+        header.addLayout(tbox)
         header.addStretch()
 
         btn_utilidades = QPushButton("Calcular Utilidades")
@@ -238,7 +263,7 @@ class DataPage(QWidget):
             f"QPushButton:hover{{background:#2a4a80;}}"
         )
         btn_utilidades.clicked.connect(self._on_calcular_utilidades)
-        header.addWidget(btn_utilidades)
+        header.addWidget(btn_utilidades, 0, Qt.AlignVCenter)
         root.addLayout(header)
 
         if not self.db_manager:
@@ -254,124 +279,297 @@ class DataPage(QWidget):
             self.scroll.setWidget(content)
             return
 
-        def money(x):
-            return f"${format_miles_colombian_int(x)}"
-
-        # --- Arriba: indicadores clave ---
-        row1 = QGridLayout()
-        row1.setSpacing(14)
-        row1.addWidget(self._kpi("Saldo en caja", money(m["saldo_caja"]), PRIMARY_COLOR), 0, 0)
-        row1.addWidget(self._kpi("Aportes de socios", money(m["aportes_socios"]), PRIMARY_COLOR), 0, 1)
-        row1.addWidget(self._kpi("Cartera por cobrar", money(m["cartera"]), PRIMARY_COLOR), 0, 2)
-        row1.addWidget(self._kpi(
-            "Administración (acumulado)", money(m["administracion"]), PRIMARY_COLOR,
-            f"Papelería {money(m['papeleria'])} · Mora {money(m['mora_acumulada'])} · como en Inicio"), 0, 3)
-        root.addLayout(row1)
-
-        # Salarios pagados: acumulado del año. Va en su propia fila porque no
-        # es un activo de la cooperativa como los de arriba, sino un gasto.
-        row1b = QGridLayout()
-        row1b.setSpacing(14)
-        row1b.addWidget(self._kpi(
-            "Salarios pagados (acumulado)", money(m["total_salarios"]), PRIMARY_COLOR,
-            "Sale de la caja"), 0, 0)
-        root.addLayout(row1b)
-
-        # --- Aportes e intereses (año fiscal en curso) ---
         try:
             extra = self.db_manager.dashboard_charts()
         except Exception as e:
             print(f"❌ Error cargando gráficas de aportes/intereses: {e}")
             extra = None
 
+        try:
+            tab = self.db_manager.dashboard_tablero()
+        except Exception as e:
+            print(f"❌ Error cargando gráficas del tablero: {e}")
+            try:
+                self.db_manager.conn.rollback()
+            except Exception:
+                pass
+            tab = None
+
+        self._build_resumen(root, m, extra, tab, anio)
+        if tab:
+            self._build_caja(root, tab, anio)
         if extra:
-            root.addWidget(self._seccion_titulo(f"Aportes e intereses (año {get_anio_vista()})"))
+            self._build_aportes(root, m, extra, anio)
+        self._build_cartera(root, m, tab)
+        self._build_rankings(root, m, tab)
 
-            # KPIs del año fiscal en curso (no histórico: ver docstring de
-            # dashboard_charts en db_manager.py).
-            rowk = QGridLayout()
-            rowk.setSpacing(14)
-            rowk.addWidget(self._kpi(
-                f"Aportes registrados ({get_anio_vista()})", money(extra["aportes_total"]), VERDE), 0, 0)
-            rowk.addWidget(self._kpi(
-                f"Intereses recaudados ({get_anio_vista()})", money(extra["intereses_total"]), PRIMARY_COLOR), 0, 1)
-            root.addLayout(rowk)
+        self.scroll.setWidget(content)
 
+    # --------------------------------------------------------- secciones
+    def _build_resumen(self, root, m, extra, tab, anio):
+        """Indicadores clave arriba (los mismos de siempre, con más contexto)."""
+        row = self._grid([1, 1, 1, 1])
+
+        spark = None
+        sub_caja = "Dinero disponible hoy"
+        if tab and len(tab["flujo_mes"]) >= 2:
+            saldos = [f["saldo_fin"] for f in tab["flujo_mes"]]
+            spark = Sparkline(saldos, AZUL_800)
+            sub_caja = "Saldo al cierre de cada mes del año"
+        row.addWidget(self._hero("Saldo en caja", money(m["saldo_caja"]), sub_caja,
+                                 "cash.svg", extra=spark), 0, 0)
+
+        sub_aportes = None
+        if tab:
+            sub_aportes = (f"<b>{tab['socios_activos']}</b> socios activos de "
+                           f"{tab['socios_total']}")
+        row.addWidget(self._hero("Aportes de socios", money(m["aportes_socios"]),
+                                 sub_aportes, "pig-money.svg"), 0, 1)
+
+        sub_cartera = f"<b>{m['creditos_vigentes']}</b> créditos vigentes"
+        if tab:
+            sub_cartera += f" · {tab['socios_con_credito']} socios con crédito"
+        if m["aportes_socios"]:
+            pct = 100 * m["cartera"] / m["aportes_socios"]
+            sub_cartera += f"<br>Prestado: <b>{pct:.0f}%</b> de los aportes"
+        row.addWidget(self._hero("Cartera por cobrar", money(m["cartera"]),
+                                 sub_cartera, "credit-card.svg"), 0, 2)
+
+        row.addWidget(self._hero(
+            "Administración (acumulado)", money(m["administracion"]),
+            f"Papelería {money(m['papeleria'])} · Mora {money(m['mora_acumulada'])} · como en Inicio",
+            "library.svg"), 0, 3)
+        root.addLayout(row)
+
+        # Fila de indicadores del año y del gasto de salarios.
+        row2 = self._grid([1, 1, 1, 1, 1])
+        # Salarios pagados: es un gasto, no un activo de la cooperativa.
+        row2.addWidget(self._kpi(
+            "Salarios pagados (acumulado)", money(m["total_salarios"]), PRIMARY_COLOR,
+            "Sale de la caja", acento=AZUL_400), 0, 0)
+        if extra:
+            # KPIs del año fiscal que se consulta (no histórico: ver docstring
+            # de dashboard_charts en db_manager.py).
+            row2.addWidget(self._kpi(
+                f"Aportes registrados ({anio})", money(extra["aportes_total"]), VERDE), 0, 1)
+            row2.addWidget(self._kpi(
+                f"Intereses recaudados ({anio})", money(extra["intereses_total"]), PRIMARY_COLOR), 0, 2)
             # Administración DEL AÑO: solo lo cobrado en los recibos de este año,
             # sin el saldo anterior que trae el acumulado de arriba. Es lo que se
             # puede comparar con la hoja de gastos de administración del año.
-            rowa = QGridLayout()
-            rowa.setSpacing(14)
-            rowa.addWidget(self._kpi(
-                f"Papelería cobrada ({get_anio_vista()})", money(extra["papeleria_total"]), VERDE,
-                "Suma de los recibos del año"), 0, 0)
-            rowa.addWidget(self._kpi(
-                f"Mora cobrada ({get_anio_vista()})", money(extra["mora_total"]), VERDE,
-                "Suma de los recibos del año"), 0, 1)
-            root.addLayout(rowa)
-
-            # Comparativo mensual: Aportes vs Intereses (barras agrupadas).
-            meses_union = sorted(
-                {d["mes"] for d in extra["aportes_mes"]}
-                | {d["mes"] for d in extra["intereses_mes"]}
-            )
-            ap_map = {d["mes"]: d["total"] for d in extra["aportes_mes"]}
-            it_map = {d["mes"]: d["total"] for d in extra["intereses_mes"]}
-            labels = [_mes_label(mm) for mm in meses_union]
-            series = [
-                {"name": "Aportes", "color": VERDE,
-                 "values": [ap_map.get(mm, 0) for mm in meses_union]},
-                {"name": "Intereses", "color": PRIMARY_COLOR,
-                 "values": [it_map.get(mm, 0) for mm in meses_union]},
-            ]
-            root.addWidget(self._chart_card(
-                "Aportes vs. Intereses por mes", _GroupedBarChart(labels, series), PRIMARY_COLOR))
-
-        # --- Medio: salud de cartera ---
-        root.addWidget(self._seccion_titulo("Salud de la cartera"))
-        row2 = QGridLayout()
-        row2.setSpacing(14)
-        row2.addWidget(self._kpi("Créditos al día", str(m["creditos_al_dia"]), VERDE), 0, 0)
-        row2.addWidget(self._kpi("Créditos en mora", str(m["creditos_en_mora"]), ROJO), 0, 1)
-        row2.addWidget(self._kpi("Recaudo del mes", money(m["recaudo_mes"]), VERDE), 0, 2)
-        row2.addWidget(self._kpi(
-            "Socios / Créditos vigentes",
-            f"{m['socios_activos']} / {m['creditos_vigentes']}", PRIMARY_COLOR), 0, 3)
+            row2.addWidget(self._kpi(
+                f"Papelería cobrada ({anio})", money(extra["papeleria_total"]), VERDE,
+                "Suma de los recibos del año"), 0, 3)
+            row2.addWidget(self._kpi(
+                f"Mora cobrada ({anio})", money(extra["mora_total"]), VERDE,
+                "Suma de los recibos del año"), 0, 4)
         root.addLayout(row2)
 
-        # --- Abajo: mayores deudores + tendencia ---
-        row3 = QHBoxLayout()
-        row3.setSpacing(20)
+    def _build_caja(self, root, tab, anio):
+        flujo = tab["flujo_mes"]
+        tot_ent = sum(tab["entradas"].values())
+        tot_sal = sum(tab["salidas"].values())
+        root.addWidget(self._seccion_titulo(
+            f"Movimiento de caja (año {anio})",
+            "Todo lo que entró y salió de la caja según el libro auxiliar."))
 
-        deudores_card = QFrame()
-        deudores_card.setObjectName("summaryCard")
-        dl = QVBoxLayout(deudores_card)
-        dl.setContentsMargins(16, 12, 16, 12)
-        dl.setSpacing(6)
-        dl.addWidget(self._seccion_titulo("Mayores deudores"))
-        if m["mayores_deudores"]:
-            for d in m["mayores_deudores"]:
-                row = QLabel(f"Letra {d['letra']} · {d['socios']} · {money(d['deuda'])}")
-                row.setWordWrap(True)
-                dl.addWidget(row)
+        pills = QHBoxLayout()
+        pills.setSpacing(10)
+        pills.addWidget(self._pildora(f"Entró {money(tot_ent)}", VERDE_700, VERDE_100))
+        pills.addWidget(self._pildora(f"Salió {money(tot_sal)}", AMBAR_700, AMBAR_100))
+        neto = tot_ent - tot_sal
+        pills.addWidget(self._pildora(
+            f"Diferencia {'+' if neto >= 0 else '−'}{money(abs(neto))}",
+            AZUL_800, AZUL_100))
+        pills.addStretch()
+        root.addLayout(pills)
+
+        labels = [_mes_label(f["mes"]) for f in flujo]
+        g = self._grid([3, 2])
+        g.addWidget(self._chart_card(
+            "Saldo de caja al cierre de cada mes",
+            AreaChart(labels, [f["saldo_fin"] for f in flujo], AZUL_800, height=270),
+            "Cuánto dinero quedó en caja el último día de cada mes."), 0, 0)
+        entradas = sorted(tab["entradas"].items(), key=lambda kv: -kv[1])
+        g.addWidget(self._chart_card(
+            "¿De dónde entra el dinero?",
+            DonutChart([(k, v, COLORES_ENTRADAS.get(k, G300)) for k, v in entradas],
+                       "Entradas del año", height=270)), 0, 1)
+
+        series = [
+            {"name": "Entradas", "color": VERDE_700, "values": [f["entradas"] for f in flujo]},
+            {"name": "Salidas", "color": AMBAR_400, "values": [f["salidas"] for f in flujo]},
+        ]
+        g.addWidget(self._chart_card(
+            "Entradas vs. salidas por mes", BarChart(labels, series, height=270),
+            "Pase el mouse sobre una barra para ver el valor exacto."), 1, 0)
+        salidas = sorted(tab["salidas"].items(), key=lambda kv: -kv[1])
+        g.addWidget(self._chart_card(
+            "¿En qué sale el dinero?",
+            DonutChart([(k, v, COLORES_SALIDAS.get(k, G300)) for k, v in salidas],
+                       "Salidas del año", height=270)), 1, 1)
+        root.addLayout(g)
+
+    def _build_aportes(self, root, m, extra, anio):
+        root.addWidget(self._seccion_titulo(f"Aportes e intereses (año {anio})"))
+
+        # Comparativo mensual: Aportes vs Intereses (barras agrupadas).
+        meses_union = sorted(
+            {d["mes"] for d in extra["aportes_mes"]}
+            | {d["mes"] for d in extra["intereses_mes"]}
+        )
+        ap_map = {d["mes"]: d["total"] for d in extra["aportes_mes"]}
+        it_map = {d["mes"]: d["total"] for d in extra["intereses_mes"]}
+        labels = [_mes_label(mm) for mm in meses_union]
+        series = [
+            {"name": "Aportes", "color": VERDE,
+             "values": [ap_map.get(mm, 0) for mm in meses_union]},
+            {"name": "Intereses", "color": PRIMARY_COLOR,
+             "values": [it_map.get(mm, 0) for mm in meses_union]},
+        ]
+        g = self._grid([3, 2])
+        g.addWidget(self._chart_card(
+            "Aportes vs. Intereses por mes", BarChart(labels, series, height=270)), 0, 0)
+
+        # Recaudo por mes: últimos 6 meses (aportes + cuotas + abonos).
+        datos = m["tendencia"]
+        colores = [AZUL_200] * len(datos)
+        if colores:
+            colores[-1] = AZUL_800   # el mes más reciente, resaltado
+        rec = BarChart(
+            [_mes_label(t["mes"]) for t in datos],
+            [{"name": "", "color": AZUL_200, "values": [t["total"] for t in datos],
+              "colors": colores}],
+            height=270, show_values=True)
+        g.addWidget(self._chart_card(
+            "Recaudo por mes", rec, "Aportes, cuotas y abonos de los últimos 6 meses."), 0, 1)
+        root.addLayout(g)
+
+    def _build_cartera(self, root, m, tab):
+        root.addWidget(self._seccion_titulo(
+            "Salud de la cartera", "Cómo están hoy los créditos vigentes."))
+
+        vigentes = m["creditos_vigentes"]
+        al_dia, en_mora = m["creditos_al_dia"], m["creditos_en_mora"]
+        pct_al_dia = 100 * al_dia / vigentes if vigentes else 0
+
+        g = self._grid([2, 1, 1])
+        # Tarjeta con el anillo de créditos al día.
+        anillo = QWidget()
+        al = QHBoxLayout(anillo)
+        al.setContentsMargins(0, 0, 0, 0)
+        al.setSpacing(22)
+        color_anillo = VERDE_700 if pct_al_dia >= 70 else (AMBAR_700 if pct_al_dia >= 40 else ROJO_700)
+        al.addWidget(GaugeRing(pct_al_dia, color_anillo, "al día", height=150), 0, Qt.AlignVCenter)
+        datos = QVBoxLayout()
+        datos.setSpacing(8)
+
+        def linea(color, texto):
+            lbl = QLabel(f"<span style='color:{color};font-size:16px;'>●</span>&nbsp; {texto}")
+            lbl.setTextFormat(Qt.RichText)
+            lbl.setStyleSheet("font-size:14px;color:#374151;")
+            return lbl
+
+        datos.addWidget(linea(VERDE_700, f"<b>{al_dia}</b> créditos al día"))
+        datos.addWidget(linea(ROJO_700, f"<b>{en_mora}</b> créditos con cuota vencida"))
+        if tab:
+            en_riesgo = sum(c["deuda"] for c in tab["creditos"] if c["en_mora"])
+            datos.addWidget(linea(AMBAR_700, f"Deuda de esos créditos: <b>{money(en_riesgo)}</b>"))
+            atr = tab["cobros_atrasados"]
+            if atr["cantidad"]:
+                datos.addWidget(linea(G500, f"{atr['cantidad']} cuotas de meses anteriores sin pagar "
+                                            f"({money(atr['total'])})"))
+        datos.addStretch()
+        al.addLayout(datos, 1)
+        g.addWidget(self._chart_card("Estado de los créditos", anillo), 0, 0, 2, 1)
+
+        # Recaudo del mes, con la comparación contra el mes anterior.
+        sub_recaudo = None
+        t = m["tendencia"]
+        mes_hoy = get_hoy().strftime("%Y-%m")
+        if len(t) >= 2 and t[-1]["mes"] == mes_hoy and t[-2]["total"]:
+            var = 100 * (t[-1]["total"] - t[-2]["total"]) / t[-2]["total"]
+            arriba = var >= 0
+            sub_recaudo = (f"<span style='color:{VERDE_700 if arriba else ROJO_700};font-weight:600;'>"
+                           f"{'▲' if arriba else '▼'} {abs(var):.0f}%</span> frente a "
+                           f"{_mes_label(t[-2]['mes'])}")
+        g.addWidget(self._kpi("Créditos al día", str(al_dia), VERDE), 0, 1)
+        g.addWidget(self._kpi("Créditos en mora", str(en_mora), ROJO), 0, 2)
+        g.addWidget(self._kpi("Recaudo del mes", money(m["recaudo_mes"]), VERDE, sub_recaudo), 1, 1)
+        g.addWidget(self._kpi(
+            "Socios / Créditos vigentes",
+            f"{m['socios_activos']} / {vigentes}", PRIMARY_COLOR), 1, 2)
+        root.addLayout(g)
+
+        if not tab:
+            return
+        g2 = self._grid([1, 1])
+        # Cuotas por cobrar en los próximos meses.
+        prox = tab["cobros_proximos"]
+        atr = tab["cobros_atrasados"]
+        labels, valores, colores, tips = [], [], [], []
+        if atr["total"]:
+            labels.append("Atrasado")
+            valores.append(atr["total"])
+            colores.append(ROJO_700)
+            tips.append(f"Atrasado: {money(atr['total'])} · {atr['cantidad']} cuotas")
+        for c in prox:
+            labels.append(_mes_label(c["mes"]))
+            valores.append(c["total"])
+            colores.append(AZUL_600)
+            tips.append(f"{_mes_label(c['mes'])}: {money(c['total'])} · {c['cantidad']} cuotas")
+        g2.addWidget(self._chart_card(
+            "Cuotas por cobrar en los próximos meses",
+            BarChart(labels, [{"name": "", "color": AZUL_600, "values": valores,
+                               "colors": colores, "tips": tips}], height=250, show_values=True),
+            "Valor de las cuotas pendientes según su fecha de vencimiento."), 0, 0)
+
+        # Créditos entregados por mes en el año.
+        des = tab["desembolsos_mes"]
+        total_des = sum(d["total"] for d in des)
+        n_des = sum(d["cantidad"] for d in des)
+        g2.addWidget(self._chart_card(
+            "Créditos entregados por mes",
+            BarChart([_mes_label(d["mes"]) for d in des],
+                     [{"name": "", "color": AZUL_800, "values": [d["total"] for d in des],
+                       "tips": [f"{_mes_label(d['mes'])}: {money(d['total'])} · "
+                                f"{d['cantidad']} crédito{'s' if d['cantidad'] != 1 else ''}"
+                                for d in des]}],
+                     height=250, show_values=True),
+            f"<b>{n_des}</b> créditos por <b>{money(total_des)}</b> en el año"
+            + (f" · promedio {money_compact(total_des // n_des)}" if n_des else "")), 0, 1)
+        root.addLayout(g2)
+
+    def _build_rankings(self, root, m, tab):
+        root.addWidget(self._seccion_titulo("Socios y créditos"))
+        g = self._grid([1, 1])
+
+        if tab:
+            items = [
+                (f"Letra {c['letra']} · {c['socios']}", c["deuda"],
+                 ROJO_700 if c["en_mora"] else AZUL_800,
+                 "Con cuota vencida" if c["en_mora"] else "Al día")
+                for c in tab["creditos"][:8]
+            ]
+            sub = (f"Deuda pendiente por crédito. "
+                   f"<span style='color:{ROJO_700};'>■</span> con cuota vencida · "
+                   f"<span style='color:{AZUL_800};'>■</span> al día")
         else:
-            dl.addWidget(QLabel("Sin créditos vigentes."))
-        dl.addStretch()
-        row3.addWidget(deudores_card, 1)
+            items = [(f"Letra {d['letra']} · {d['socios']}", d["deuda"], AZUL_800, None)
+                     for d in m["mayores_deudores"]]
+            sub = "Deuda pendiente por crédito."
+        g.addWidget(self._chart_card(
+            "Mayores deudores", HBarList(items, "Sin créditos vigentes."), sub), 0, 0)
 
-        tendencia_card = QFrame()
-        tendencia_card.setObjectName("summaryCard")
-        tl = QVBoxLayout(tendencia_card)
-        tl.setContentsMargins(16, 12, 16, 12)
-        tl.setSpacing(6)
-        tl.addWidget(self._seccion_titulo("Recaudo por mes"))
-        datos = [(_mes_label(t["mes"]), t["total"]) for t in m["tendencia"]]
-        tl.addWidget(_BarChart(datos))
-        row3.addWidget(tendencia_card, 1)
-
-        root.addLayout(row3)
-
-        self.scroll.setWidget(content)
+        if tab:
+            total_aportes = m["aportes_socios"] or 1
+            aport = [(a["nombre"], a["saldo"], VERDE_700,
+                      f"{100 * a['saldo'] / total_aportes:.1f}% de todos los aportes".replace(".", ","))
+                     for a in tab["top_aportantes"]]
+            g.addWidget(self._chart_card(
+                "Mayores aportantes", HBarList(aport, "Sin aportes registrados."),
+                "Saldo de aportes de cada socio."), 0, 1)
+        root.addLayout(g)
 
     def _on_calcular_utilidades(self):
         from config import fiscal_year_actual, hoy_efectivo

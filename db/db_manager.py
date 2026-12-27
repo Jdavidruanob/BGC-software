@@ -390,6 +390,169 @@ class DBManager:
             "mora_total": mora_total,
         }
 
+    def dashboard_tablero(self, meses_proyeccion=6):
+        """Datos para las gráficas nuevas del tablero (solo lectura).
+
+        Complementa a `dashboard_metrics` y `dashboard_charts` sin cambiarlos:
+          - flujo_mes: entradas, salidas y saldo de caja al cierre de cada mes
+            del año que se consulta (`fiscal_year_bounds`), según el libro
+            auxiliar. El saldo es el del último renglón del mes.
+          - entradas / salidas: totales del año por clase de movimiento.
+          - desembolsos_mes: créditos entregados en el año (capital y cantidad),
+            según `creditos.fecha_inicio`.
+          - creditos: cada crédito vigente con su deuda (saldo + cuota en curso,
+            igual que "Cartera por cobrar") y si está en mora (mismo criterio que
+            `dashboard_metrics`).
+          - cobros_proximos: cuotas sin pagar por mes de vencimiento, desde el
+            mes de hoy; lo vencido antes va junto como "atrasado".
+          - top_aportantes: socios con más aportes.
+          - socios_activos / socios_total / socios_con_credito.
+        """
+        try:
+            return self._dashboard_tablero(meses_proyeccion)
+        finally:
+            self.conn.rollback()  # solo lectura: no dejar la transacción abierta
+
+    def _dashboard_tablero(self, meses_proyeccion):
+        import re
+        from config import fiscal_year_bounds, get_hoy_str, parse_db_date, fecha_limite_vencida
+        inicio, fin = fiscal_year_bounds()
+        hoy = get_hoy_str()
+        limite_vencida = fecha_limite_vencida(parse_db_date(hoy))
+        cur = self.conn.cursor()
+
+        # 1) Movimientos del año por mes y tipo, y saldo al cierre de cada mes.
+        cur.execute(
+            "SELECT substr(fecha,1,7) AS mes, tipo, COALESCE(SUM(monto),0) AS total "
+            "FROM auxiliar WHERE fecha BETWEEN %s AND %s GROUP BY 1, 2", (inicio, fin))
+        filas = cur.fetchall()
+        cur.execute(
+            "SELECT DISTINCT ON (substr(fecha,1,7)) substr(fecha,1,7) AS mes, saldo "
+            "FROM auxiliar WHERE fecha BETWEEN %s AND %s "
+            "ORDER BY substr(fecha,1,7), fecha DESC, id DESC", (inicio, fin))
+        saldo_fin = {r["mes"]: int(r["saldo"] or 0) for r in cur.fetchall()}
+
+        def clase_entrada(tipo):
+            if tipo == "Aporte":
+                return "Aportes"
+            if tipo == "Pago Credito":
+                return "Cuotas de crédito"
+            if tipo == "Abono Capital":
+                return "Abonos a capital"
+            if tipo.startswith("Interes Abono"):
+                return "Intereses de abonos"
+            return "Otros ingresos"
+
+        def clase_salida(tipo):
+            if tipo == "Nuevo Credito" or re.match(r"^L ?\d+", tipo):
+                return "Créditos entregados"
+            if tipo in ("Retiro", "Devolución total"):
+                return "Retiros de aportes"
+            if tipo == "Pago Salario":
+                return "Salario"
+            if tipo == "Pago Utilidades":
+                return "Utilidades pagadas"
+            return "Ajustes y otros"
+
+        por_mes = {}
+        entradas, salidas = {}, {}
+        for r in filas:
+            total = int(r["total"] or 0)
+            tipo = r["tipo"] or ""
+            mes = por_mes.setdefault(r["mes"], {"entradas": 0, "salidas": 0})
+            if total >= 0:
+                mes["entradas"] += total
+                k = clase_entrada(tipo)
+                entradas[k] = entradas.get(k, 0) + total
+            else:
+                mes["salidas"] += -total
+                k = clase_salida(tipo)
+                salidas[k] = salidas.get(k, 0) + -total
+        flujo_mes = [
+            {"mes": m, "entradas": v["entradas"], "salidas": v["salidas"],
+             "saldo_fin": saldo_fin.get(m, 0)}
+            for m, v in sorted(por_mes.items())
+        ]
+
+        # 2) Créditos entregados en el año.
+        cur.execute(
+            "SELECT substr(fecha_inicio,1,7) AS mes, COUNT(*) AS n, COALESCE(SUM(capital),0) AS total "
+            "FROM creditos WHERE fecha_inicio BETWEEN %s AND %s GROUP BY 1 ORDER BY 1",
+            (inicio, fin))
+        desembolsos_mes = [{"mes": r["mes"], "cantidad": int(r["n"]), "total": int(r["total"] or 0)}
+                           for r in cur.fetchall()]
+
+        # 3) Créditos vigentes: deuda y si están en mora.
+        cur.execute("""
+            WITH prox AS (
+                SELECT credito_letra, MIN(nro_cuota) AS nro
+                FROM liquidaciones WHERE fecha_pago IS NULL GROUP BY credito_letra
+            )
+            SELECT p.credito_letra AS letra,
+                   (l.saldo_capital + l.valor_cuota) AS deuda,
+                   (COALESCE(prev.fecha_vencimiento, c.fecha_inicio) <= %s
+                    AND COALESCE(l.mora_exenta, 0) = 0) AS en_mora,
+                   (SELECT STRING_AGG(s.nombres || ' ' || s.apellidos, ', ')
+                      FROM socio_credito sc JOIN socios s ON s.id = sc.socio_id
+                     WHERE sc.credito_letra = p.credito_letra) AS socios
+            FROM prox p
+            JOIN liquidaciones l ON l.credito_letra = p.credito_letra AND l.nro_cuota = p.nro
+            JOIN creditos c ON c.letra = p.credito_letra
+            LEFT JOIN liquidaciones prev
+              ON prev.credito_letra = p.credito_letra AND prev.nro_cuota = p.nro - 1
+            ORDER BY deuda DESC
+        """, (limite_vencida,))
+        creditos = [{"letra": r["letra"], "deuda": int(r["deuda"] or 0),
+                     "en_mora": bool(r["en_mora"]), "socios": r["socios"] or ""}
+                    for r in cur.fetchall()]
+
+        # 4) Cuotas por cobrar en los próximos meses (y lo ya atrasado).
+        mes_hoy = hoy[:7]
+        cur.execute(
+            "SELECT substr(fecha_vencimiento,1,7) AS mes, COUNT(*) AS n, "
+            "COALESCE(SUM(valor_cuota),0) AS total "
+            "FROM liquidaciones WHERE fecha_pago IS NULL GROUP BY 1 ORDER BY 1")
+        atrasado = {"cantidad": 0, "total": 0}
+        cobros_proximos = []
+        for r in cur.fetchall():
+            if r["mes"] < mes_hoy:
+                atrasado["cantidad"] += int(r["n"])
+                atrasado["total"] += int(r["total"] or 0)
+            elif len(cobros_proximos) < meses_proyeccion:
+                cobros_proximos.append({"mes": r["mes"], "cantidad": int(r["n"]),
+                                        "total": int(r["total"] or 0)})
+
+        # 5) Socios.
+        cur.execute(
+            "SELECT nombres || ' ' || apellidos AS nombre, saldo FROM socios "
+            "WHERE COALESCE(activo, 1) = 1 AND saldo > 0 ORDER BY saldo DESC LIMIT 8")
+        top_aportantes = [{"nombre": r["nombre"], "saldo": int(r["saldo"] or 0)}
+                          for r in cur.fetchall()]
+        cur.execute("""
+            SELECT COUNT(*) FILTER (WHERE COALESCE(activo, 1) = 1) AS activos,
+                   COUNT(*) AS total,
+                   (SELECT COUNT(DISTINCT sc.socio_id) FROM socio_credito sc
+                     WHERE EXISTS (SELECT 1 FROM liquidaciones l
+                                    WHERE l.credito_letra = sc.credito_letra
+                                      AND l.fecha_pago IS NULL)) AS con_credito
+            FROM socios
+        """)
+        s = cur.fetchone()
+
+        return {
+            "flujo_mes": flujo_mes,
+            "entradas": entradas,
+            "salidas": salidas,
+            "desembolsos_mes": desembolsos_mes,
+            "creditos": creditos,
+            "cobros_proximos": cobros_proximos,
+            "cobros_atrasados": atrasado,
+            "top_aportantes": top_aportantes,
+            "socios_activos": int(s["activos"] or 0),
+            "socios_total": int(s["total"] or 0),
+            "socios_con_credito": int(s["con_credito"] or 0),
+        }
+
     # Intereses cobrados en un abono a capital. El abono lo registra la app solo
     # como capital, y la cooperativa cobra aparte el interés (1% del abono): se
     # anota como un renglón del libro auxiliar con motivo «Interes Abono R###» y
