@@ -18,6 +18,7 @@ import os
 import re
 
 import config
+from utils.firma import firmar_excel, leer_firma
 
 # Solo se administran los archivos que genera el propio sistema. El mismo
 # recibo puede estar en disco con tres nombres distintos:
@@ -175,6 +176,7 @@ def sincronizar_recibos(conn, output_dir):
         faltantes = sorted(ids_remotos - set(en_disco))
         descargados = 0
         if faltantes:
+            firma = leer_firma(conn)
             cur.execute(
                 "SELECT recibo_id, xlsx_bytes FROM recibos_archivos WHERE recibo_id = ANY(%s)",
                 (faltantes,),
@@ -188,6 +190,7 @@ def sincronizar_recibos(conn, output_dir):
                     contenido = bytes(row["xlsx_bytes"])
                     if numero != rid:
                         contenido = _renumerar(contenido, rid, numero)
+                    contenido = firmar_excel(contenido, firma)
                     destino = os.path.join(output_dir, _nombre_archivo(numero, fechas.get(rid)))
                     with open(destino, "wb") as f:
                         f.write(contenido)

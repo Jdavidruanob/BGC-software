@@ -16,6 +16,8 @@ consola, no perder una operación financiera ya registrada.
 
 import os
 
+from utils.firma import firmar_archivo, leer_firma
+
 
 def _leer(excel_path):
     """Bytes del Excel, o None si no hay ruta o no se puede leer."""
@@ -30,7 +32,12 @@ def guardar_recibo(conn, recibo_id, tipo, excel_path):
 
     `tipo` es el tipo de operación ('aporte', 'retiro', 'pago', 'combinado',
     'devolucion_total'), el mismo vocabulario que usa la API.
+
+    A la base va el Excel sin firma; después se firma la copia del computador,
+    que es la que se abre y se imprime (ver `utils/firma.py`).
     """
+    # Se lee antes de guardar para que el commit de abajo cierre también esta consulta.
+    firma = leer_firma(conn)
     try:
         contenido = _leer(excel_path)
         if contenido is None:
@@ -47,14 +54,16 @@ def guardar_recibo(conn, recibo_id, tipo, excel_path):
                 created_at = CURRENT_TIMESTAMP
         """, (recibo_id, tipo, contenido))
         conn.commit()
-        return True
+        guardado = True
     except Exception as e:
         print(f"❌ No se pudo guardar en la base el Excel del recibo #{recibo_id}: {e}")
         try:
             conn.rollback()
         except Exception:
             pass
-        return False
+        guardado = False
+    firmar_archivo(excel_path, firma)
+    return guardado
 
 
 def guardar_liquidacion(conn, letra_id, excel_path):

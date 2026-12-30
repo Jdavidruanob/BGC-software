@@ -133,6 +133,10 @@ generar_recibo_solo_pagos(
 Las plantillas `.xlsx` tienen columnas fijas — **no modificar su estructura**.
 Solo se rellenan valores en celdas específicas.
 
+**Firma del tesorero** (`utils/firma.py`): se pone en la copia del computador después de
+subir el Excel sin firma a la base. La imagen vive en `config` (`firma_tesorero_png`).
+**Nunca la agregues al repo ni a `assets/`: el repo y los instaladores son públicos.**
+
 ---
 
 ## Invariantes financieros
