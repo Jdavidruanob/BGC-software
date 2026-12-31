@@ -84,18 +84,26 @@ def db_date_str(value):
     return d.strftime("%Y-%m-%d") if d else ""
 
 
-# Días de plazo antes de tomar una cuota como VENCIDA, contados desde el
-# vencimiento de la cuota ANTERIOR (o la fecha de inicio del crédito si es la
-# cuota #1) — NO desde el vencimiento de la cuota misma: si la cuota anterior
-# vencía el 25 de junio, la siguiente ya se toma como vencida el 6 de julio,
-# aunque su propia fecha de vencimiento sea el 25 de julio. No confundir con
-# DIAS_GRACIA_MORA en `services/amortization.py`, que es el plazo aparte antes
-# de empezar a cobrar el interés de mora sobre una cuota que ya es vencida.
+def paso_su_fecha(fecha_vencimiento, hoy=None) -> bool:
+    """True si la cuota ya está vencida para quien la mira: desde el día
+    siguiente a SU PROPIA fecha de vencimiento. Es la regla de todo lo que se
+    muestra (liquidación, «En mora» de Inicio, tablero de Datos). La mora se
+    cobra aparte, con su propio plazo (`DIAS_GRACIA_MORA`)."""
+    f_venc = parse_db_date(fecha_vencimiento)
+    return f_venc is not None and (hoy or get_hoy()) > f_venc
+
+
+# SOLO PARA EL ABONO A CAPITAL: qué cuotas hay que cobrar antes de abonar. No
+# usar para mostrar una cuota como vencida (ver `paso_su_fecha`): aquí el plazo
+# se cuenta desde el vencimiento de la cuota ANTERIOR (o la fecha de inicio del
+# crédito si es la cuota #1), así que incluye la del mes en curso aunque no haya
+# llegado su fecha: si la anterior vencía el 25 de junio, la siguiente se cobra
+# en un abono desde el 5 de julio, aunque venza el 25 de julio.
 DIAS_GRACIA_VENCIDA = 10
 
 
 def esta_vencida(fecha_referencia, hoy=None) -> bool:
-    """True si ya está vencida una cuota cuya cuota ANTERIOR (o el inicio del
+    """True si un abono a capital debe cobrar antes una cuota cuya cuota ANTERIOR (o el inicio del
     crédito, si es la #1) vence en `fecha_referencia`, dando
     DIAS_GRACIA_VENCIDA días de plazo desde esa fecha."""
     f_ref = parse_db_date(fecha_referencia)

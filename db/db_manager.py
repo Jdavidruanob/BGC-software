@@ -206,10 +206,9 @@ class DBManager:
         subconsultas (un único viaje a la base en vez de ~9), y la tendencia y
         los mayores deudores en una consulta cada una: 3 viajes en total.
         """
-        from config import get_hoy_str, parse_db_date, fecha_limite_vencida
+        from config import get_hoy_str
         hoy = get_hoy_str()
         mes = hoy[:7]
-        limite_vencida = fecha_limite_vencida(parse_db_date(hoy))
         cur = self.conn.cursor()
 
         recaudo_tipos = ["Aporte", "Pago Credito", "Abono Capital"]
@@ -234,17 +233,14 @@ class DBManager:
               (SELECT COUNT(DISTINCT p.credito_letra)
                  FROM prox p
                  JOIN liquidaciones l ON l.credito_letra = p.credito_letra AND l.nro_cuota = p.nro
-                 JOIN creditos c ON c.letra = p.credito_letra
-                 LEFT JOIN liquidaciones prev
-                   ON prev.credito_letra = p.credito_letra AND prev.nro_cuota = p.nro - 1
-                 WHERE COALESCE(prev.fecha_vencimiento, c.fecha_inicio) <= %s
+                 WHERE l.fecha_vencimiento < %s
                    AND COALESCE(l.mora_exenta, 0) = 0) AS creditos_en_mora,
               (SELECT COALESCE(SUM(monto),0) FROM auxiliar
                  WHERE tipo = ANY(%s) AND substr(fecha,1,7) = %s) AS recaudo_mes,
               (SELECT COALESCE(SUM(l.saldo_capital + l.valor_cuota),0)
                  FROM prox p JOIN liquidaciones l
                  ON l.credito_letra = p.credito_letra AND l.nro_cuota = p.nro) AS cartera
-        """, (limite_vencida, recaudo_tipos, mes))
+        """, (hoy, recaudo_tipos, mes))
         m = cur.fetchone()
 
         saldo_caja = _i(m["saldo_caja"])
@@ -415,10 +411,9 @@ class DBManager:
 
     def _dashboard_tablero(self, meses_proyeccion):
         import re
-        from config import fiscal_year_bounds, get_hoy_str, parse_db_date, fecha_limite_vencida
+        from config import fiscal_year_bounds, get_hoy_str
         inicio, fin = fiscal_year_bounds()
         hoy = get_hoy_str()
-        limite_vencida = fecha_limite_vencida(parse_db_date(hoy))
         cur = self.conn.cursor()
 
         # 1) Movimientos del año por mes y tipo, y saldo al cierre de cada mes.
@@ -490,18 +485,15 @@ class DBManager:
             )
             SELECT p.credito_letra AS letra,
                    (l.saldo_capital + l.valor_cuota) AS deuda,
-                   (COALESCE(prev.fecha_vencimiento, c.fecha_inicio) <= %s
+                   (l.fecha_vencimiento < %s
                     AND COALESCE(l.mora_exenta, 0) = 0) AS en_mora,
                    (SELECT STRING_AGG(s.nombres || ' ' || s.apellidos, ', ')
                       FROM socio_credito sc JOIN socios s ON s.id = sc.socio_id
                      WHERE sc.credito_letra = p.credito_letra) AS socios
             FROM prox p
             JOIN liquidaciones l ON l.credito_letra = p.credito_letra AND l.nro_cuota = p.nro
-            JOIN creditos c ON c.letra = p.credito_letra
-            LEFT JOIN liquidaciones prev
-              ON prev.credito_letra = p.credito_letra AND prev.nro_cuota = p.nro - 1
             ORDER BY deuda DESC
-        """, (limite_vencida,))
+        """, (hoy,))
         creditos = [{"letra": r["letra"], "deuda": int(r["deuda"] or 0),
                      "en_mora": bool(r["en_mora"]), "socios": r["socios"] or ""}
                     for r in cur.fetchall()]

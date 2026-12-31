@@ -139,38 +139,26 @@ class LiquidacionesRepository:
             return []
 
     def find_overdue(self, hoy_str, limit=5):
-        """Cuotas en mora: no pagadas y ya vencidas, dando
-        `config.DIAS_GRACIA_VENCIDA` días de plazo desde el vencimiento de la
-        cuota ANTERIOR (o la fecha de inicio del crédito si es la cuota #1),
-        no desde el vencimiento de la cuota misma.
+        """Cuotas en mora: no pagadas y con su fecha de vencimiento ya pasada
+        (ver `config.paso_su_fecha`).
 
         Las cuotas marcadas a mano como pendientes (`mora_exenta`) quedan fuera:
         el operador decidió que no cuentan como vencidas.
         """
         try:
-            limite = fecha_limite_vencida(parse_db_date(hoy_str))
             cursor = self.db.conn.cursor()
             cursor.execute("""
-                WITH ref AS (
-                    SELECT l.credito_letra, l.nro_cuota, l.fecha_vencimiento, l.cuota_mensual,
-                           l.fecha_pago, l.mora_exenta,
-                           COALESCE(prev.fecha_vencimiento, c.fecha_inicio) AS fecha_referencia
-                    FROM liquidaciones l
-                    JOIN creditos c ON c.letra = l.credito_letra
-                    LEFT JOIN liquidaciones prev
-                      ON prev.credito_letra = l.credito_letra AND prev.nro_cuota = l.nro_cuota - 1
-                )
                 SELECT r.credito_letra, r.nro_cuota, r.fecha_vencimiento, r.cuota_mensual,
                        STRING_AGG(s.nombres || ' ' || s.apellidos, ', ') AS socios
-                FROM ref r
+                FROM liquidaciones r
                 JOIN socio_credito sc ON sc.credito_letra = r.credito_letra
                 JOIN socios s ON s.id = sc.socio_id
-                WHERE r.fecha_pago IS NULL AND r.fecha_referencia <= %s
+                WHERE r.fecha_pago IS NULL AND r.fecha_vencimiento < %s
                   AND COALESCE(r.mora_exenta, 0) = 0
                 GROUP BY r.credito_letra, r.nro_cuota, r.fecha_vencimiento, r.cuota_mensual
                 ORDER BY r.fecha_vencimiento ASC, r.credito_letra ASC
                 LIMIT %s
-            """, (limite, limit))
+            """, (hoy_str, limit))
             return [dict(r) for r in cursor.fetchall()]
         except Exception as e:
             print(f"❌ Error obteniendo cuotas en mora: {e}")

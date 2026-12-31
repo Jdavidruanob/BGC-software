@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 import os
 from datetime import datetime
-from config import load_styles, format_miles_colombian_int, get_hoy, db_date_str, esta_vencida, STYLES_DIR
+from config import load_styles, format_miles_colombian_int, get_hoy, db_date_str, paso_su_fecha, STYLES_DIR
 from utils.archivos_db import guardar_liquidacion
 from utils.credit_liquidation_generator import generar_liquidacion_actual
 from utils.message_boxes import show_success, show_error
@@ -144,11 +144,6 @@ class CreditLiquidationPage(QWidget):
             self.table.setRowCount(len(cuotas))
 
             hoy = get_hoy()
-            # El plazo de gracia se cuenta desde el vencimiento de la cuota
-            # ANTERIOR (o desde el inicio del crédito para la cuota #1), no
-            # desde el vencimiento de la cuota misma (ver config.esta_vencida).
-            fecha_referencia = self.credit["fecha_inicio"]
-
             for i, c in enumerate(cuotas):
                 # Datos básicos (fecha normalizada a 'YYYY-MM-DD' venga como texto o date)
                 f_venc = db_date_str(c["fecha_vencimiento"])
@@ -178,7 +173,7 @@ class CreditLiquidationPage(QWidget):
                     es_bold = True
                 else:
                     # NO PAGADA
-                    if esta_vencida(fecha_referencia, hoy):
+                    if paso_su_fecha(c["fecha_vencimiento"], hoy):
                         # VENCIDA: Rojo
                         estado_text = "VENCIDA"
                         color_texto = QColor("#b91c1c") # Rojo
@@ -186,8 +181,6 @@ class CreditLiquidationPage(QWidget):
                     else:
                         # PENDIENTE: Negro
                         estado_text = "Pendiente"
-
-                fecha_referencia = c["fecha_vencimiento"]
 
                 # Armar fila
                 row_data = [f_venc, nro, v_cap, v_int, v_total, v_saldo, estado_text]
