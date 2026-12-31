@@ -150,7 +150,7 @@ Estas reglas están en el código y no deben romperse nunca:
 | `saldo_en_caja` refleja el efectivo real | Toda operación que mueve caja |
 | Mora: **temporalmente manual** — el operador digita el valor en el form; `calculate_mora` no se usa | `pago_service.py`, `combinado_service.py` |
 | Una cuota está vencida 10 días después de su PROPIA fecha (`esta_vencida`), igual en pantalla y en los abonos | `config.py` |
-| Un abono a capital paga antes las vencidas completas; el operador elige si el valor es neto o todo lo entregado (mismo cálculo en bgc-platform, `_pago_ops.py`) | `services/abono.py` |
+| Un abono a capital paga antes las vencidas completas; el operador elige si el valor es neto o todo lo entregado (ahí paga las que alcance y abona el resto) (mismo cálculo en bgc-platform, `_pago_ops.py`) | `services/abono.py` |
 | Cuota marcada (`mora_exenta`) nunca cuenta como vencida, sin importar la fecha | `services/abono.py`, `pago_service.py`, `combinado_service.py`, `liquidaciones_repo.py` |
 | Commit de caja y auxiliar en la misma transacción | Todos los servicios de escritura |
 | El salario **sale de `saldo_en_caja`** y además se acumula en `total_salarios` | `salario_service.py` |

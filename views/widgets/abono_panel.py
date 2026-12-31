@@ -21,18 +21,20 @@ class AbonoPanel(QFrame):
         self.radio_neto = QRadioButton()
         self.radio_total = QRadioButton()
         self._grupo = QButtonGroup(self)
-        for radio in (self.radio_neto, self.radio_total):
+        for radio in (self.radio_total, self.radio_neto):
             radio.setObjectName("AbonoRadio")
             radio.setCursor(Qt.PointingHandCursor)
             self._grupo.addButton(radio)
-        self.radio_neto.setChecked(True)
+        # Lo usual es que el socio llegue con una plata y se reparta: por defecto
+        # nunca se cobra más de lo digitado.
+        self.radio_total.setChecked(True)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(6)
         layout.addWidget(self.lbl_info)
-        layout.addWidget(self.radio_neto)
         layout.addWidget(self.radio_total)
+        layout.addWidget(self.radio_neto)
         self.setVisible(False)
 
     def es_total(self) -> bool:
@@ -52,7 +54,6 @@ class AbonoPanel(QFrame):
         self.radio_neto.setVisible(hay_vencidas)
         self.radio_total.setVisible(hay_vencidas)
         if not hay_vencidas:
-            self.radio_neto.setChecked(True)
             texto = f"Sin cuotas vencidas: {pesos(neto['abono'])} van completos a la deuda. "
             if neto["deuda_despues"] == 0:
                 texto += "Con eso queda pagada."
@@ -72,14 +73,14 @@ class AbonoPanel(QFrame):
             f"Solo el abono: el socio entrega {pesos(neto['total'])} en total "
             f"y {pesos(neto['abono'])} bajan la deuda"
         )
-        self.radio_total.setEnabled(entregado["alcanza"])
+        pagadas = len(entregado["vencidas"])
         if not entregado["alcanza"]:
-            self.radio_neto.setChecked(True)
-            self.radio_total.setText("Todo lo que entrega: no alcanza para pagar lo vencido")
-        elif entregado["abono"] == 0:
-            self.radio_total.setText("Todo lo que entrega: se paga lo vencido y no sobra para abonar")
+            texto = "no alcanza ni para la cuota vencida más vieja"
         else:
-            self.radio_total.setText(
-                f"Todo lo que entrega: se paga lo vencido y se abonan {pesos(entregado['abono'])}"
-            )
+            texto = "se paga lo vencido" if pagadas == n else f"alcanza para {pagadas} de las {n} vencidas"
+            if entregado["abono"]:
+                texto += f" y se abonan {pesos(entregado['abono'])}"
+            else:
+                texto += " y no sobra para abonar"
+        self.radio_total.setText(f"Todo lo que entrega: {texto}")
         self.setVisible(True)

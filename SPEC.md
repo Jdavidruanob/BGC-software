@@ -247,12 +247,13 @@ Archivos_BGC/
 **Modo B: Abono cascada** (`abono_capital > 0`)
 - Antes de abonar se pagan las cuotas **vencidas** (10 días o más después de su
   propia fecha), completas: capital + interés + mora.
-- El operador elige qué es el valor digitado: **solo el abono** (por defecto; las
-  vencidas se cobran aparte) o **todo lo que entrega** (`abono_es_total`; primero
-  salen las vencidas y el resto se abona). El formulario muestra las dos cuentas.
+- El operador elige qué es el valor digitado: **todo lo que entrega**
+  (`abono_es_total`, por defecto en el formulario; se pagan las vencidas que
+  alcance, de la más vieja a la más nueva, y el resto se abona) o **solo el
+  abono** (las vencidas se cobran aparte). El formulario muestra las dos cuentas.
 - Una cuota marcada a mano en la liquidación (`mora_exenta = 1`) **no cuenta
   como vencida**, sin importar su fecha: el abono la salta y la deja pendiente.
-- Con "todo lo que entrega", si no alcanza para las vencidas se lanza `ValueError`.
+- Con "todo lo que entrega", si no alcanza ni para la más vieja se lanza `ValueError`.
 - El abono a capital llama a `recalculate_amortization` que redistribuye el
   saldo entre las cuotas futuras.
 
