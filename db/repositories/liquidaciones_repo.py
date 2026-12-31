@@ -48,33 +48,6 @@ class LiquidacionesRepository:
             print(f"❌ Error obteniendo cuotas pendientes: {e}")
             return []
 
-    def find_pending_with_reference(self, letra_id):
-        """Como find_pending, pero agrega `fecha_referencia`: la fecha de
-        vencimiento de la cuota ANTERIOR (o la fecha de inicio del crédito si
-        es la cuota #1). Los DIAS_GRACIA_VENCIDA de plazo para considerar una
-        cuota vencida se cuentan desde esa fecha de referencia, no desde el
-        vencimiento de la cuota misma (ver `config.esta_vencida`): si la
-        cuota anterior venció el 25 de junio, la siguiente (venza cuando
-        venza) ya se toma como vencida el 6 de julio.
-        """
-        try:
-            cursor = self.db.conn.cursor()
-            cursor.execute("""
-                SELECT l.nro_cuota, l.fecha_vencimiento, l.valor_cuota, l.interes_mes,
-                       l.cuota_mensual, l.saldo_capital, l.mora_exenta,
-                       COALESCE(prev.fecha_vencimiento, c.fecha_inicio) AS fecha_referencia
-                FROM liquidaciones l
-                JOIN creditos c ON c.letra = l.credito_letra
-                LEFT JOIN liquidaciones prev
-                  ON prev.credito_letra = l.credito_letra AND prev.nro_cuota = l.nro_cuota - 1
-                WHERE l.credito_letra = %s AND l.fecha_pago IS NULL
-                ORDER BY l.nro_cuota ASC
-            """, (letra_id,))
-            return cursor.fetchall()
-        except Exception as e:
-            print(f"❌ Error obteniendo cuotas pendientes con referencia: {e}")
-            return []
-
     def set_mora_exenta(self, letra_id, nro_cuota, exenta: bool):
         """Marca/desmarca una cuota como PENDIENTE forzada.
 
@@ -138,9 +111,9 @@ class LiquidacionesRepository:
             print(f"❌ Error obteniendo próximos vencimientos: {e}")
             return []
 
-    def find_overdue(self, hoy_str, limit=5):
-        """Cuotas en mora: no pagadas y con su fecha de vencimiento ya pasada
-        (ver `config.paso_su_fecha`).
+    def find_overdue(self, limite, limit=5):
+        """Cuotas en mora: no pagadas y con fecha de vencimiento <= `limite`
+        (`config.fecha_limite_vencida`).
 
         Las cuotas marcadas a mano como pendientes (`mora_exenta`) quedan fuera:
         el operador decidió que no cuentan como vencidas.
@@ -153,12 +126,12 @@ class LiquidacionesRepository:
                 FROM liquidaciones r
                 JOIN socio_credito sc ON sc.credito_letra = r.credito_letra
                 JOIN socios s ON s.id = sc.socio_id
-                WHERE r.fecha_pago IS NULL AND r.fecha_vencimiento < %s
+                WHERE r.fecha_pago IS NULL AND r.fecha_vencimiento <= %s
                   AND COALESCE(r.mora_exenta, 0) = 0
                 GROUP BY r.credito_letra, r.nro_cuota, r.fecha_vencimiento, r.cuota_mensual
                 ORDER BY r.fecha_vencimiento ASC, r.credito_letra ASC
                 LIMIT %s
-            """, (hoy_str, limit))
+            """, (limite, limit))
             return [dict(r) for r in cursor.fetchall()]
         except Exception as e:
             print(f"❌ Error obteniendo cuotas en mora: {e}")
@@ -274,22 +247,18 @@ class LiquidacionesRepository:
                 row_base["valor_cuota"] if row_base else capital_original // no_cuotas_originales
             )
 
-            # El plazo de DIAS_GRACIA_VENCIDA se cuenta desde el vencimiento de
-            # la cuota ANTERIOR (o fecha_inicio si es la #1), no desde el de
-            # la cuota misma (ver config.esta_vencida).
             cursor.execute("""
-                SELECT l.id, l.valor_cuota,
-                       COALESCE(prev.fecha_vencimiento, c.fecha_inicio) AS fecha_referencia
-                FROM liquidaciones l
-                JOIN creditos c ON c.letra = l.credito_letra
-                LEFT JOIN liquidaciones prev
-                  ON prev.credito_letra = l.credito_letra AND prev.nro_cuota = l.nro_cuota - 1
-                WHERE l.credito_letra = %s AND l.fecha_pago IS NULL
-                ORDER BY l.nro_cuota
+                SELECT id, nro_cuota, valor_cuota, fecha_vencimiento, mora_exenta
+                FROM liquidaciones
+                WHERE credito_letra = %s AND fecha_pago IS NULL
+                ORDER BY nro_cuota
             """, (letra_id,))
-            pendientes_ref = cursor.fetchall()
-            vencidas = [r for r in pendientes_ref if str(r["fecha_referencia"]) <= limite]
-            futuras_ids = [r["id"] for r in pendientes_ref if str(r["fecha_referencia"]) > limite]
+            pendientes = cursor.fetchall()
+            vencidas = [r for r in pendientes if str(r["fecha_vencimiento"])[:10] <= limite]
+            futuras = [r for r in pendientes if str(r["fecha_vencimiento"])[:10] > limite]
+            futuras_ids = [r["id"] for r in futuras]
+            # Las futuras se vuelven a crear: la marca del operador no se puede perder.
+            marcadas = {r["nro_cuota"] for r in futuras if r["mora_exenta"]}
             capital_en_vencidas = sum(v["valor_cuota"] for v in vencidas)
             capital_para_futuro = max(saldo_real_nuevo - capital_en_vencidas, 0)
 
@@ -347,6 +316,7 @@ class LiquidacionesRepository:
                 nuevas_cuotas.append((
                     letra_id, nro_start, fecha_start.strftime("%Y-%m-%d"),
                     int(cap_pago), int(int_mes), int(cuota_total), int(saldo_final_row),
+                    int(nro_start in marcadas),
                 ))
                 saldo_iter -= cap_pago
                 nro_start += 1
@@ -355,8 +325,8 @@ class LiquidacionesRepository:
                 INSERT INTO liquidaciones
                 (credito_letra, nro_cuota, fecha_vencimiento, valor_cuota, interes_mes,
                  cuota_mensual, saldo_capital, interes_mora, mora_aplicada,
-                 notif_prev_enviada, notif_venc_enviada, fecha_pago)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, 0, 0, 0, 0, NULL)
+                 notif_prev_enviada, notif_venc_enviada, fecha_pago, mora_exenta)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 0, 0, 0, 0, NULL, %s)
             """, nuevas_cuotas)
 
             cursor.execute(

@@ -19,3 +19,49 @@
     border: 1px solid #8b95a1;
     border-radius: 8px;
 }
+
+/* Explicación del abono a capital, debajo de la letra */
+#AbonoPanel {
+    background-color: #eef4fb;
+    border: 1px solid #c5d8ee;
+    border-radius: 8px;
+}
+#AbonoInfo {
+    background: transparent;
+    border: none;
+    color: #1f2937;
+    font-size: 14px;
+}
+#AbonoRadio {
+    background-color: #ffffff;
+    color: #111827;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 9px 12px;
+    border: 1px solid #8b95a1;
+    border-radius: 8px;
+}
+#AbonoRadio:hover {
+    background-color: #f3f8fd;
+    border-color: #2563eb;
+}
+#AbonoRadio:checked {
+    background-color: #dbeafe;
+    border: 2px solid #2563eb;
+}
+#AbonoRadio:disabled {
+    background-color: #f3f4f6;
+    color: #7b8794;
+    border: 1px solid #d1d5db;
+}
+#AbonoRadio::indicator {
+    width: 12px;
+    height: 12px;
+    border: 2px solid #8b95a1;
+    border-radius: 8px;
+    background-color: #ffffff;
+}
+#AbonoRadio::indicator:checked {
+    border-color: #2563eb;
+    background-color: #2563eb;
+}

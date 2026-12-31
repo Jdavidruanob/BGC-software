@@ -149,8 +149,9 @@ Estas reglas están en el código y no deben romperse nunca:
 | `papelería ($3.000/aporte cobrable) → total_admin` | `aporte_service.py`, `combinado_service.py` |
 | `saldo_en_caja` refleja el efectivo real | Toda operación que mueve caja |
 | Mora: **temporalmente manual** — el operador digita el valor en el form; `calculate_mora` no se usa | `pago_service.py`, `combinado_service.py` |
-| Una cuota se MUESTRA vencida desde el día siguiente a su propia fecha (`paso_su_fecha`); `esta_vencida` es solo para qué cobra antes un abono a capital | `config.py` |
-| Cuota marcada (`mora_exenta`) nunca cuenta como vencida, sin importar la fecha | `pago_service.py`, `combinado_service.py`, `liquidaciones_repo.py` |
+| Una cuota está vencida 10 días después de su PROPIA fecha (`esta_vencida`), igual en pantalla y en los abonos | `config.py` |
+| Un abono a capital paga antes las vencidas completas; el operador elige si el valor es neto o todo lo entregado (mismo cálculo en bgc-platform, `_pago_ops.py`) | `services/abono.py` |
+| Cuota marcada (`mora_exenta`) nunca cuenta como vencida, sin importar la fecha | `services/abono.py`, `pago_service.py`, `combinado_service.py`, `liquidaciones_repo.py` |
 | Commit de caja y auxiliar en la misma transacción | Todos los servicios de escritura |
 | El salario **sale de `saldo_en_caja`** y además se acumula en `total_salarios` | `salario_service.py` |
 | `total_salarios` se descuenta al eliminar un recibo de salario | `reversion_service.py` |

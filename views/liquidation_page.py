@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 import os
 from datetime import datetime
-from config import load_styles, format_miles_colombian_int, get_hoy, db_date_str, paso_su_fecha, STYLES_DIR
+from config import load_styles, format_miles_colombian_int, get_hoy, db_date_str, esta_vencida, STYLES_DIR
 from utils.archivos_db import guardar_liquidacion
 from utils.credit_liquidation_generator import generar_liquidacion_actual
 from utils.message_boxes import show_success, show_error
@@ -173,7 +173,7 @@ class CreditLiquidationPage(QWidget):
                     es_bold = True
                 else:
                     # NO PAGADA
-                    if paso_su_fecha(c["fecha_vencimiento"], hoy):
+                    if esta_vencida(c["fecha_vencimiento"], hoy):
                         # VENCIDA: Rojo
                         estado_text = "VENCIDA"
                         color_texto = QColor("#b91c1c") # Rojo

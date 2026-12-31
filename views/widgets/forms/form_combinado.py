@@ -10,6 +10,7 @@ from config import(
      parse_miles_colombian, get_hoy_str, get_hoy, STYLES_DIR, ASSETS_DIR, DYNAMIC_DATA_BASE_DIR
 )
 from utils.message_boxes import show_success, show_error, show_warning, show_info
+from views.widgets.abono_panel import AbonoPanel
 from views.widgets.comboBox_custom import SearchableComboBox
 import os
 
@@ -285,8 +286,7 @@ class FormCombinado(QWidget):
             abono_input.setFixedHeight(34)
             abono_input.setFixedWidth(140)
             abono_input.setToolTip(
-                "Solo el abono a capital. Si hay cuotas vencidas, su interés "
-                "(y mora) se cobra aparte automáticamente, sumado a este valor."
+                "Al escribir el valor, abajo se explica qué se va a cobrar."
             )
 
             def on_abono_changed(text):
@@ -335,8 +335,32 @@ class FormCombinado(QWidget):
             letra_row.addWidget(chk_mora)
             letra_row.addWidget(btn_delete_letra)
 
+            # Explica el abono y deja elegir si el valor es neto o todo lo entregado
+            abono_panel = AbonoPanel(self._service.datos_abono)
+
+            def actualizar_abono():
+                letra = letra_combo.currentData()
+                try:
+                    abono_panel.actualizar(
+                        letra["letra"] if letra else None,
+                        parse_miles_colombian(abono_input.text()) or 0,
+                        chk_mora.isChecked(),
+                    )
+                except Exception as e:
+                    # Es solo la explicación: al registrar se vuelve a calcular.
+                    print(f"No se pudo calcular el abono: {e}")
+                    abono_panel.setVisible(False)
+
+            abono_input.textChanged.connect(actualizar_abono)
+            letra_combo.currentIndexChanged.connect(actualizar_abono)
+            chk_mora.toggled.connect(actualizar_abono)
+
             letra_row_widget = QWidget()
-            letra_row_widget.setLayout(letra_row)
+            letra_layout = QVBoxLayout(letra_row_widget)
+            letra_layout.setContentsMargins(0, 0, 0, 0)
+            letra_layout.setSpacing(6)
+            letra_layout.addLayout(letra_row)
+            letra_layout.addWidget(abono_panel)
             letras_container.addWidget(letra_row_widget)
 
         btn_add_letra.clicked.connect(agregar_letra)
@@ -433,6 +457,7 @@ class FormCombinado(QWidget):
                     "letra_id": letra_selected['letra'],
                     "n_cuotas": n_cuotas,
                     "abono_capital": dinero_abono,
+                    "abono_es_total": w.findChild(AbonoPanel).es_total(),
                     "cobrar_mora": cobrar_mora,
                 })
 

@@ -1,4 +1,5 @@
-from config import get_hoy, get_hoy_str, esta_vencida
+from config import get_hoy, get_hoy_str
+from services.abono import cuotas_vencidas, preparar_abono, validar_sin_cuotas_repetidas
 from services.amortization import calculate_mora
 from utils.archivos_db import guardar_recibo
 from utils.recibo_generator_combinado import generar_recibo_combinado
@@ -12,6 +13,14 @@ class CombinadoService:
         self._liquidaciones = liquidaciones
         self._auxiliar = auxiliar
         self._config = config
+
+    def datos_abono(self, letra_id) -> dict:
+        """Lo que necesita el formulario para explicar un abono (solo lecturas)."""
+        tasa_mora = float(self._config.get("porcentaje_mora") or 0.02)
+        return {
+            "vencidas": cuotas_vencidas(self._liquidaciones, letra_id, get_hoy(), tasa_mora),
+            "deuda": self._liquidaciones.get_current_debt(letra_id),
+        }
 
     def preview(self, aportes_input: list, pagos_input: list) -> dict:
         """Calcula (sin escribir nada) qué se va a cobrar, incluida la mora
@@ -33,7 +42,7 @@ class CombinadoService:
                  aportes_input: list, pagos_input: list, count_cobrables: int):
         """
         aportes_input: list de dicts {socio_data, monto}
-        pagos_input:   list de dicts {socio_data, letra_id, n_cuotas, abono_capital}
+        pagos_input:   list de dicts {socio_data, letra_id, n_cuotas, abono_capital, abono_es_total}
         count_cobrables: número de aportes con papelería cobrable.
         Retorna (recibo_id, excel_path, reporte_global).
         Lanza ValueError con mensaje descriptivo para errores de validación.
@@ -170,9 +179,13 @@ class CombinadoService:
                 )
             else:
                 ops_pendientes.append(
-                    self._prepare_abono(socio_data, letra_id, abono_capital, hoy, tasa_mora, cobrar_mora)
+                    preparar_abono(
+                        self._liquidaciones, socio_data, letra_id, abono_capital, hoy,
+                        tasa_mora, cobrar_mora, item.get("abono_es_total", False),
+                    )
                 )
 
+        validar_sin_cuotas_repetidas(ops_pendientes)
         return aportes_for_recibo, ops_pendientes, pagos_para_recibo
 
     def _prepare_cuotas(self, socio_data, letra_id, n_cuotas, hoy, tasa_mora, cobrar_mora=True):
@@ -209,74 +222,6 @@ class CombinadoService:
             mensajes.append(etiqueta)
         return {"tipo": "CUOTAS_MANUAL", "socio_data": socio_data,
                 "letra_id": letra_id, "items": items, "mensajes": mensajes}
-
-    def _prepare_abono(self, socio_data, letra_id, dinero_abono, hoy, tasa_mora, cobrar_mora=True):
-        nombre = f"{socio_data['nombres']} {socio_data['apellidos']}"
-        pendientes = self._liquidaciones.find_pending_with_reference(letra_id)
-        vencidas = []
-        for cuota in pendientes:
-            # Una cuota marcada a mano en la liquidación NO es vencida, sin
-            # importar la fecha: la marca del operador es la que manda.
-            if cuota["mora_exenta"]:
-                continue
-            if not esta_vencida(cuota["fecha_referencia"], hoy):
-                break
-            base = cuota["valor_cuota"] + cuota["interes_mes"]
-            mora = calculate_mora(cuota["fecha_vencimiento"], hoy, cuota["valor_cuota"], tasa_mora) if cobrar_mora else 0
-            vencidas.append({"data": cuota, "costo_total": base + mora,
-                             "monto_base": base, "mora": mora})
-
-        # El abono a capital digitado nunca se reduce: primero salda el
-        # CAPITAL de las cuotas vencidas (en orden, porque ya se deben) y lo
-        # que sobra es el abono real a cuotas futuras. El interés (y la
-        # mora) de cada vencida se cobra aparte, sumado encima, jamás
-        # restado de lo digitado.
-        temp_capital = dinero_abono
-        for i, v in enumerate(vencidas):
-            capital_cuota = v["data"]["valor_cuota"]
-            if temp_capital < capital_cuota:
-                if i == 0:
-                    raise ValueError(
-                        f"Abono insuficiente para {nombre} (Letra {letra_id}): "
-                        f"no cubre el capital (${capital_cuota:,}) de la cuota "
-                        f"vencida #{v['data']['nro_cuota']}."
-                    )
-                raise ValueError(
-                    f"Abono incompleto en letra {letra_id} para {nombre}. "
-                    f"No alcanza para cubrir el capital de la cuota vencida "
-                    f"#{v['data']['nro_cuota']}."
-                )
-            temp_capital -= capital_cuota
-
-        deuda = self._liquidaciones.get_current_debt(letra_id)
-        cap_vencidas = sum(v["data"]["valor_cuota"] for v in vencidas)
-        deuda_futura = deuda - cap_vencidas
-        capital_puro = min(temp_capital, deuda_futura)
-
-        # El resumen se cuenta como se ve en el recibo: el abono a capital
-        # completo (capital de vencidas + a futuro, sin desglosar) y aparte
-        # el interés (y mora) de cada vencida, que se suma al total.
-        cap_total_aplicado = capital_puro + cap_vencidas
-        mensajes = []
-        if cap_total_aplicado > 0:
-            mensajes.append(f"Abono Capital: ${cap_total_aplicado:,}")
-        for v in vencidas:
-            etiqueta = (
-                f"⚠️ Cuota #{v['data']['nro_cuota']} vencida: se cobra su "
-                f"interés ${v['data']['interes_mes']:,}"
-            )
-            if v["mora"] > 0:
-                etiqueta += f" + ${v['mora']:,} de mora"
-            mensajes.append(etiqueta)
-        if vencidas:
-            total_pagar = cap_total_aplicado + sum(
-                v["data"]["interes_mes"] + v["mora"] for v in vencidas
-            )
-            mensajes.append(f"Total a pagar: ${total_pagar:,}")
-
-        return {"tipo": "ABONO_CASCADA", "socio_data": socio_data,
-                "letra_id": letra_id, "vencidas": vencidas,
-                "capital_puro": capital_puro, "mensajes": mensajes}
 
     def _execute_op(self, cursor, op, recibo_id, fecha, saldo_caja, mora_total,
                     pagos_para_recibo, reporte_global):
